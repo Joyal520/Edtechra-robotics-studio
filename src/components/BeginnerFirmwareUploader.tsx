@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { CheckCircle2, Cpu, Loader2, Plug, Unplug, Upload, XCircle } from 'lucide-react';
+import { CheckCircle2, Cpu, ExternalLink, Loader2, Plug, Unplug, Upload, XCircle } from 'lucide-react';
 import { useStudio } from '../context/StudioContext';
 import {
   esp32Service,
@@ -110,9 +110,22 @@ export const BeginnerFirmwareUploader: React.FC<BeginnerFirmwareUploaderProps> =
       </div>
 
       {hwError && (
-        <div className="check-item err">
-          <XCircle size={18} color="#DC2626" style={{ flexShrink: 0, marginTop: 2 }} />
-          <div>{hwError}</div>
+        <div className="check-item err" style={{ justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, flex: 1 }}>
+            <XCircle size={18} color="#DC2626" style={{ flexShrink: 0, marginTop: 2 }} />
+            <div>{hwError}</div>
+          </div>
+          {/embedded frame|permissions policy/i.test(hwError) && (
+            <a
+              href={window.location.href}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn btn-primary btn-sm"
+              style={{ textDecoration: 'none' }}
+            >
+              <ExternalLink size={14} /> Open in New Tab
+            </a>
+          )}
         </div>
       )}
 

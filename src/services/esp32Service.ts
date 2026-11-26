@@ -171,6 +171,11 @@ class ESP32HardwareService {
           'No port was selected. In the browser popup, click your board (e.g. "CP2102 USB to UART Bridge Controller") so it is highlighted, then press Connect.'
         );
       }
+      if (e.name === 'SecurityError' || /permissions policy/i.test(e.message)) {
+        throw new Error(
+          'USB Serial is blocked inside an embedded frame. Click "Open in New Tab" (or open https://joyal520.github.io/Edtechra-robotics-studio/ directly in Chrome/Edge) to connect your ESP32.'
+        );
+      }
       throw err;
     }
 
