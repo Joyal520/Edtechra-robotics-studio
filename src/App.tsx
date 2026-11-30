@@ -4,6 +4,7 @@ import {
   BarChart3,
   Code2,
   Cpu,
+  ExternalLink,
   FileCode2,
   FolderKanban,
   LayoutDashboard,
@@ -70,6 +71,7 @@ const StudioShell: React.FC = () => {
   const { tab, setTab, progress, device, toastBadge, dismissToast } = useStudio();
   const [mobileOpen, setMobileOpen] = useState(false);
   const pct = Math.round((progress.completedLevels.length / 12) * 100);
+  const isInIframe = typeof window !== 'undefined' && window.self !== window.top;
 
   const navigate = (id: NavTab) => {
     setTab(id);
@@ -142,6 +144,38 @@ const StudioShell: React.FC = () => {
         </aside>
 
         <main className="main-area">
+          {isInIframe && (
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                flexWrap: 'wrap',
+                gap: 10,
+                padding: '10px 16px',
+                marginBottom: 18,
+                borderRadius: 12,
+                background: 'var(--warning-bg)',
+                border: '1.5px solid var(--warning)',
+                color: '#92400E',
+                fontSize: 13.5,
+                fontWeight: 600,
+              }}
+            >
+              <span>
+                Embedded preview detected: browsers block USB ports inside embedded frames unless opened in a standalone tab.
+              </span>
+              <a
+                href="https://joyal520.github.io/Edtechra-robotics-studio/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn btn-primary btn-sm"
+                style={{ textDecoration: 'none' }}
+              >
+                <ExternalLink size={14} /> Open in Full Tab for USB Upload
+              </a>
+            </div>
+          )}
           {tab === 'dashboard' && <Dashboard />}
           {tab === 'journey' && <LearningJourney />}
           {tab === 'level' && <BeginnerLevelPage />}

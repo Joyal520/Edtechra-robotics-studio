@@ -1,49 +1,101 @@
-import React from 'react';
-import { Award, CheckCircle2, Flame, RotateCcw, Settings as SettingsIcon, User } from 'lucide-react';
+import React, { useState } from 'react';
+import { ArrowRight, Award, CheckCircle2, Flame, RotateCcw, Settings as SettingsIcon, User } from 'lucide-react';
 import { BeginnerFirmwareUploader } from '../components/BeginnerFirmwareUploader';
+import { WiringDiagramSVG, type WiringType } from '../components/WiringDiagramSVG';
 import { useStudio } from '../context/StudioContext';
 import { BEGINNER_LEVELS } from '../data/beginnerJourney';
 
+const PROJECT_WIRING: Record<number, WiringType | undefined> = {
+  4: 'external-led',
+  5: 'external-led',
+  6: 'traffic-light',
+  7: 'button-led',
+  8: 'button-led',
+  9: 'buzzer',
+  10: 'buzzer',
+  11: 'four-leds',
+  12: 'four-leds',
+};
+
 export const BeginnerProjectsPage: React.FC = () => {
-  const { openLevel, isLevelUnlocked } = useStudio();
+  const { openLevel } = useStudio();
+  const projects = BEGINNER_LEVELS.filter((l) => l.level >= 3);
+  const [selectedLevel, setSelectedLevel] = useState<number>(3);
+
+  const activeProj = projects.find((p) => p.level === selectedLevel) || projects[0];
+  const wiring = PROJECT_WIRING[activeProj.level];
+
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
       <div className="page-header" style={{ marginBottom: 0 }}>
         <div>
-          <span className="tag" style={{ marginBottom: 8 }}>PRECOMPILED FIRMWARE PROJECTS</span>
           <h1>Beginner Projects</h1>
           <p className="muted" style={{ margin: 0 }}>
-            Upload ready-to-run ESP32 projects straight from GitHub Pages over USB — no compiler setup required!
+            All 10 ESP32 hardware projects are unlocked — pick any project below to see its wiring and upload over USB.
           </p>
         </div>
       </div>
 
-      <BeginnerFirmwareUploader
-        level={3}
-        firmwareIds={['level-3-blink', 'level-3-blink-slow', 'level-3-blink-fast']}
-        title="Quick Flash: Level 3 Built-in LED Blink Variants"
-      />
+      {/* Selected Project Uploader + Wiring */}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+        {wiring && <WiringDiagramSVG type={wiring} />}
+        <BeginnerFirmwareUploader
+          level={activeProj.level}
+          firmwareIds={activeProj.firmwareIds || []}
+          title={`${activeProj.icon} Level ${activeProj.level}: ${activeProj.title} — USB Upload`}
+        />
+      </div>
 
+      {/* All Unlocked Project Cards */}
       <div className="grid-3">
-        {BEGINNER_LEVELS.filter((l) => l.level >= 3).map((lvl) => (
-          <div key={lvl.level} className="card" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 10 }}>
-            <div>
-              <div style={{ fontSize: 28, marginBottom: 6 }}>{lvl.icon}</div>
-              <span className={lvl.stageStatus === 'ready' ? 'tag tag-ok' : 'tag tag-neutral'}>
-                Level {lvl.level} {lvl.stageStatus === 'ready' ? '• Ready' : '• Next Stage'}
-              </span>
-              <h3 style={{ marginTop: 8 }}>{lvl.title}</h3>
-              <p className="muted" style={{ margin: 0, fontSize: 13 }}>{lvl.description}</p>
-            </div>
-            <button
-              className="btn btn-secondary btn-sm"
-              disabled={!isLevelUnlocked(lvl.level) && lvl.level > 3}
-              onClick={() => openLevel(lvl.level)}
+        {projects.map((lvl) => {
+          const isSelected = lvl.level === activeProj.level;
+          return (
+            <div
+              key={lvl.level}
+              className="card card-interactive"
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                justifyContent: 'space-between',
+                gap: 12,
+                padding: 20,
+                borderColor: isSelected ? 'var(--primary)' : 'var(--border)',
+                background: isSelected ? 'var(--primary-light)' : '#FFFFFF',
+              }}
             >
-              Open Project
-            </button>
-          </div>
-        ))}
+              <div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                  <span style={{ fontSize: 28 }}>{lvl.icon}</span>
+                  <span className="tag tag-ok">Unlocked</span>
+                </div>
+                <div className="muted" style={{ fontSize: 12, fontWeight: 700 }}>
+                  PROJECT • LEVEL {lvl.level}
+                </div>
+                <h3 style={{ margin: '4px 0 6px' }}>{lvl.title}</h3>
+                <p className="muted" style={{ margin: 0, fontSize: 13 }}>{lvl.description}</p>
+              </div>
+
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                <button
+                  className={`btn btn-sm ${isSelected ? 'btn-primary' : 'btn-secondary'}`}
+                  onClick={() => {
+                    setSelectedLevel(lvl.level);
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
+                >
+                  {isSelected ? 'Selected Above' : 'Select & Upload'}
+                </button>
+                <button
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => openLevel(lvl.level)}
+                >
+                  Full Lesson <ArrowRight size={13} />
+                </button>
+              </div>
+            </div>
+          );
+        })}
       </div>
     </div>
   );
@@ -55,10 +107,9 @@ export const AchievementsPage: React.FC = () => {
     <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
       <div className="page-header" style={{ marginBottom: 0 }}>
         <div>
-          <span className="tag" style={{ marginBottom: 8 }}>12 LEVEL BADGES</span>
           <h1>My Achievements</h1>
           <p className="muted" style={{ margin: 0 }}>
-            Earn badges by completing real ESP32 hardware missions and passing each level&apos;s 10-question quiz.
+            Complete hardware missions and quizzes to collect all 12 badges.
           </p>
         </div>
         <span className="tag tag-ok" style={{ fontSize: 14, padding: '6px 14px' }}>
@@ -100,7 +151,6 @@ export const MyProgressPage: React.FC = () => {
     <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
       <div className="page-header" style={{ marginBottom: 0 }}>
         <div>
-          <span className="tag" style={{ marginBottom: 8 }}>STUDENT PROGRESS</span>
           <h1>My Progress</h1>
           <p className="muted" style={{ margin: 0 }}>
             All progress is saved automatically in your browser.

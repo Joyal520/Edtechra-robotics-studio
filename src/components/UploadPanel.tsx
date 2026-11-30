@@ -23,7 +23,7 @@ export const UploadPanel: React.FC<UploadPanelProps> = ({
   buttonLabel = 'Upload to ESP32',
   onUploadSuccess,
 }) => {
-  const { device, hwConnecting, hwError, connectESP32, markUploaded } = useStudio();
+  const { device, hwConnecting, hwError, connectESP32, markUploaded, setTab } = useStudio();
   const [stage, setStage] = useState<UploadStage>('idle');
   const [detail, setDetail] = useState('');
   const [progressPct, setProgressPct] = useState(0);
@@ -42,6 +42,10 @@ export const UploadPanel: React.FC<UploadPanelProps> = ({
   const handleCompileAndUpload = async () => {
     setErrorMsg(null);
     setSetupSteps(null);
+    if (!esp32Service.isConnected()) {
+      const ok = await connectESP32();
+      if (!ok) return;
+    }
     setProgressPct(0);
     setStage('checking');
     setDetail('Checking board connection...');
@@ -189,14 +193,21 @@ export const UploadPanel: React.FC<UploadPanelProps> = ({
       )}
 
       {errorMsg && (
-        <div className="check-item err" style={{ flexDirection: 'column', gap: 8 }}>
+        <div className="check-item err" style={{ flexDirection: 'column', gap: 10 }}>
           <div>
             <strong>Upload Blocked:</strong> {errorMsg}
           </div>
+          {/Compiler Bridge|arduino-cli/i.test(errorMsg) && (
+            <div>
+              <button className="btn btn-primary btn-sm" onClick={() => setTab('projects')}>
+                Open Beginner Projects (Uploads Directly Without Compiler)
+              </button>
+            </div>
+          )}
           {setupSteps && (
             <div style={{ width: '100%' }}>
               <div style={{ fontSize: 12.5, fontWeight: 700, marginBottom: 4 }}>
-                One-time local compiler setup (for C++ → ESP32 flashing):
+                One-time local compiler setup (only needed for custom C++ editing):
               </div>
               <pre className="code-block" style={{ fontSize: 12, padding: 10 }}>
                 {setupSteps.join('\n')}

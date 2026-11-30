@@ -440,7 +440,9 @@ class ESP32HardwareService {
   }
 
   async fetchFirmwareManifest(): Promise<FirmwareManifest> {
-    const res = await fetch('./firmware/manifest.json', { cache: 'no-cache' });
+    const base = typeof document !== 'undefined' ? document.baseURI : window.location.href;
+    const manifestUrl = new URL('firmware/manifest.json', base).href;
+    const res = await fetch(manifestUrl, { cache: 'no-cache' });
     if (!res.ok) {
       throw new Error('Could not load firmware/manifest.json.');
     }
@@ -459,10 +461,11 @@ class ESP32HardwareService {
     onStage('preparing', `Downloading precompiled firmware (${entry.name})...`);
     onProgress(5);
 
+    const base = typeof document !== 'undefined' ? document.baseURI : window.location.href;
     const images: { address: number; data: string; name: string }[] = [];
     for (let i = 0; i < entry.parts.length; i++) {
       const part = entry.parts[i];
-      const url = `./${part.path.replace(/^\.?\//, '')}`;
+      const url = new URL(part.path.replace(/^\.?\//, ''), base).href;
       const res = await fetch(url);
       if (!res.ok) {
         throw new Error(`Could not download firmware file: ${part.path} (HTTP ${res.status})`);

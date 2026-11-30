@@ -170,13 +170,9 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
 
-  const isLevelUnlocked = useCallback(
-    (level: number) => {
-      if (level <= 1) return true;
-      return progress.completedLevels.includes(level - 1);
-    },
-    [progress.completedLevels]
-  );
+  const isLevelUnlocked = useCallback((_level: number) => {
+    return true;
+  }, []);
 
   const recordQuizPass = useCallback((level: number, scorePercent: number) => {
     setProgress((prev) => {
