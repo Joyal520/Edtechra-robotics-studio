@@ -71,7 +71,21 @@ jobs:
           npm run build
           npm run build:electron
 
-      - name: Package & Publish Windows Installer + Auto-Update Feed to GitHub Releases
+      - name: Package Windows Installer & Auto-Update Metadata
+        run: npx electron-builder --win --publish never --config.compression=normal
+
+      - name: Publish Installer & Update Feed to GitHub Releases
+        shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: npx electron-builder --win --publish always --config.compression=normal
+        run: |
+          $ver = "1.1.${{ github.run_number }}"
+          $tag = "v$ver"
+          # Clean up incomplete v1.1.1 if present
+          gh release delete v1.1.1 --yes --cleanup-tag 2>$null
+          Write-Host "Release artifacts generated in ./release:"
+          Get-ChildItem release -File | Select-Object Name, Length | Format-Table -AutoSize
+          $assets = @("release/EdTechra-ESP32-Studio-Setup.exe")
+          if (Test-Path "release/EdTechra-ESP32-Studio-Setup.exe.blockmap") { $assets += "release/EdTechra-ESP32-Studio-Setup.exe.blockmap" }
+          if (Test-Path "release/latest.yml") { $assets += "release/latest.yml" }
+          gh release create $tag $assets --title "EdTechra ESP32 Studio $tag" --notes "Automated Windows Desktop IDE release ($tag) from commit ${{ github.sha }}." --latest
