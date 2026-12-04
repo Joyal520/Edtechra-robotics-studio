@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import Editor from '@monaco-editor/react';
 import { CheckCircle2, Code2, HelpCircle, Trophy, XCircle } from 'lucide-react';
 import { GuidedCodingExercise } from '../components/GuidedCodingExercise';
+import { OpenInDesktopButton } from '../components/OpenInDesktopButton';
 import { UploadPanel } from '../components/UploadPanel';
 import { useStudio } from '../context/StudioContext';
 import type { CodeCheckRule, GuidedStage } from '../types';
@@ -237,6 +238,7 @@ export const CodeLab: React.FC = () => {
                     <HelpCircle size={14} /> Show Hint ({hintIdx}/{ch.hints.length})
                   </button>
                 )}
+                <OpenInDesktopButton projectName={ch.title} code={code} instructions={ch.prompt} compact />
               </div>
               {mode === 'practice' && hintIdx > 0 && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>

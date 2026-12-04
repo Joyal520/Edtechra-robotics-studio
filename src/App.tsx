@@ -10,6 +10,7 @@ import {
   LayoutDashboard,
   Map,
   Menu,
+  Monitor,
   Settings,
   X,
   Zap,
@@ -20,6 +21,7 @@ import { BeginnerLevelPage } from './pages/BeginnerLevelPage';
 import { CircuitLabPage } from './pages/CircuitLabPage';
 import { CodeLab } from './pages/CodeLab';
 import { Dashboard } from './pages/Dashboard';
+import { DesktopDownloadPage } from './pages/DesktopDownloadPage';
 import { HardwareLab } from './pages/HardwareLab';
 import { LearningJourney } from './pages/LearningJourney';
 import { LearningPath } from './pages/LearningPath';
@@ -56,6 +58,7 @@ const NAV_GROUPS: {
       { id: 'code', label: 'Code Lab', icon: <Code2 size={17} /> },
       { id: 'ide', label: 'Arduino IDE', icon: <FileCode2 size={17} /> },
       { id: 'circuit', label: 'Circuit Lab', icon: <Zap size={17} /> },
+      { id: 'desktop', label: 'Download Desktop IDE', icon: <Monitor size={17} /> },
     ],
   },
   {
@@ -186,6 +189,7 @@ const StudioShell: React.FC = () => {
           {tab === 'ide' && <SketchIDE />}
           {tab === 'hardware' && <HardwareLab />}
           {tab === 'circuit' && <CircuitLabPage />}
+          {tab === 'desktop' && <DesktopDownloadPage />}
           {tab === 'code' && <CodeLab />}
           {tab === 'progress' && <MyProgressPage />}
           {tab === 'settings' && <SettingsPage />}

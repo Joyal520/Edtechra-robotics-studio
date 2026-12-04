@@ -10,6 +10,7 @@ import {
   Trash2,
   XCircle,
 } from 'lucide-react';
+import { OpenInDesktopButton } from '../components/OpenInDesktopButton';
 import { UploadPanel } from '../components/UploadPanel';
 import { useStudio } from '../context/StudioContext';
 import { esp32Service } from '../services/esp32Service';
@@ -204,6 +205,8 @@ export const SketchIDE: React.FC = () => {
           <button className="btn btn-secondary btn-sm" onClick={handleDownloadSketch}>
             <Download size={15} /> Save .ino
           </button>
+
+          <OpenInDesktopButton projectName={sketchName.replace(/\.ino$/i, '')} code={code} />
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>

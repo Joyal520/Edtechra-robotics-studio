@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowRight, Award, CheckCircle2, Code2, Cpu, Flame, FolderKanban, Plug } from 'lucide-react';
+import { ArrowRight, Award, CheckCircle2, Code2, Cpu, Flame, FolderKanban, Monitor, Plug } from 'lucide-react';
 import { useStudio } from '../context/StudioContext';
 import { BEGINNER_LEVELS } from '../data/beginnerJourney';
 
@@ -98,7 +98,7 @@ export const Dashboard: React.FC = () => {
             </div>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8 }}>
             <button className="btn btn-secondary btn-sm" onClick={() => setTab('projects')}>
               <FolderKanban size={14} /> Projects
             </button>
@@ -107,6 +107,9 @@ export const Dashboard: React.FC = () => {
             </button>
             <button className="btn btn-secondary btn-sm" onClick={() => setTab('ide')}>
               <Cpu size={14} /> IDE
+            </button>
+            <button className="btn btn-primary btn-sm" onClick={() => setTab('desktop')}>
+              <Monitor size={14} /> Desktop IDE
             </button>
           </div>
         </div>

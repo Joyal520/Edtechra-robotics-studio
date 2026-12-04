@@ -10,6 +10,7 @@ export type NavTab =
   | 'circuit'
   | 'code'
   | 'hardware'
+  | 'desktop'
   | 'progress'
   | 'settings'
   | 'teacher';

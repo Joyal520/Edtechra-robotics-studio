@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
 import { ArrowRight, Award, CheckCircle2, Flame, RotateCcw, Settings as SettingsIcon, User } from 'lucide-react';
 import { BeginnerFirmwareUploader } from '../components/BeginnerFirmwareUploader';
+import { OpenInDesktopButton } from '../components/OpenInDesktopButton';
 import { WiringDiagramSVG, type WiringType } from '../components/WiringDiagramSVG';
 import { useStudio } from '../context/StudioContext';
 import { BEGINNER_LEVELS } from '../data/beginnerJourney';
+import { DESKTOP_EXAMPLES } from '../desktop/desktopExamples';
 
 const PROJECT_WIRING: Record<number, WiringType | undefined> = {
   4: 'external-led',
@@ -24,6 +26,8 @@ export const BeginnerProjectsPage: React.FC = () => {
 
   const activeProj = projects.find((p) => p.level === selectedLevel) || projects[0];
   const wiring = PROJECT_WIRING[activeProj.level];
+  const desktopExample =
+    DESKTOP_EXAMPLES.find((e) => e.level === activeProj.level) || DESKTOP_EXAMPLES[0];
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
@@ -34,6 +38,11 @@ export const BeginnerProjectsPage: React.FC = () => {
             All 10 ESP32 hardware projects are unlocked — pick any project below to see its wiring and upload over USB.
           </p>
         </div>
+        <OpenInDesktopButton
+          projectName={activeProj.title}
+          code={desktopExample.code}
+          instructions={activeProj.description}
+        />
       </div>
 
       {/* Selected Project Uploader + Wiring */}
