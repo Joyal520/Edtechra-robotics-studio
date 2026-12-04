@@ -40,9 +40,12 @@ contextBridge.exposeInMainWorld('edtechraDesktop', {
   listInstalledLibraries: () => ipcRenderer.invoke('desktop:libs-installed'),
   searchLibraries: (query: string) => ipcRenderer.invoke('desktop:libs-search', query),
   installLibrary: (name: string) => ipcRenderer.invoke('desktop:libs-install', name),
+  checkForUpdates: () => ipcRenderer.invoke('desktop:check-updates'),
+  installUpdateNow: () => ipcRenderer.invoke('desktop:install-update'),
   onUploadProgress: (cb: (ev: unknown) => void) => subscribe('desktop:upload-progress', cb),
   onSerialData: (cb: (chunk: string) => void) => subscribe('desktop:serial-data', cb),
   onSerialStatus: (cb: (status: unknown) => void) => subscribe('desktop:serial-status', cb),
   onPortsChanged: (cb: (ports: unknown) => void) => subscribe('desktop:ports-changed', cb),
   onOpenExternalProject: (cb: (project: unknown) => void) => subscribe('desktop:open-external-project', cb),
+  onUpdateStatus: (cb: (status: unknown) => void) => subscribe('desktop:update-status', cb),
 });

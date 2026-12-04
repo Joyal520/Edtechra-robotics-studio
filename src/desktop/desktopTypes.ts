@@ -75,6 +75,13 @@ export interface UploadProgressEvent {
   message: string;
 }
 
+export interface DesktopUpdateStatus {
+  state: 'checking' | 'available' | 'downloading' | 'downloaded' | 'up-to-date' | 'error';
+  version?: string;
+  percent?: number;
+  message?: string;
+}
+
 export interface DesktopBridgeAPI {
   isDesktop: true;
   getAppVersion: () => Promise<string>;
@@ -109,12 +116,16 @@ export interface DesktopBridgeAPI {
   listInstalledLibraries: () => Promise<string[]>;
   searchLibraries: (query: string) => Promise<LibrarySearchItem[]>;
   installLibrary: (name: string) => Promise<{ ok: boolean; message: string }>;
+  // Auto-Updates
+  checkForUpdates: () => Promise<{ ok: boolean }>;
+  installUpdateNow: () => Promise<void>;
   // Events
   onUploadProgress: (cb: (ev: UploadProgressEvent) => void) => () => void;
   onSerialData: (cb: (chunk: string) => void) => () => void;
   onSerialStatus: (cb: (status: { connected: boolean; port?: string; reason?: string }) => void) => () => void;
   onPortsChanged: (cb: (ports: SerialPortCandidate[]) => void) => () => void;
   onOpenExternalProject: (cb: (project: DesktopProject) => void) => () => void;
+  onUpdateStatus: (cb: (status: DesktopUpdateStatus) => void) => () => void;
 }
 
 declare global {

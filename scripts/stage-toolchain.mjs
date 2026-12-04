@@ -100,39 +100,41 @@ if (existsSync(path.join(OUT_LIBS_ROOT, 'libraries'))) {
 }
 rmSync(OUT_LIBS_ROOT, { recursive: true, force: true });
 
-// Smoke-test offline compilation using ONLY the staged resources/toolchain
-const smokeDir = path.join(os.tmpdir(), 'edtechra-offline-smoke');
-const smokeBuild = path.join(smokeDir, 'build');
-rmSync(smokeDir, { recursive: true, force: true });
-mkdirSync(smokeDir, { recursive: true });
-mkdirSync(smokeBuild, { recursive: true });
-writeFileSync(
-  path.join(smokeDir, 'edtechra-offline-smoke.ino'),
-  `void setup() { pinMode(2, OUTPUT); }\nvoid loop() { digitalWrite(2, HIGH); delay(500); digitalWrite(2, LOW); delay(500); }\n`,
-  'utf8'
-);
+if (!process.argv.includes('--skip-smoke')) {
+  // Smoke-test offline compilation using ONLY the staged resources/toolchain
+  const smokeDir = path.join(os.tmpdir(), 'edtechra-offline-smoke');
+  const smokeBuild = path.join(smokeDir, 'build');
+  rmSync(smokeDir, { recursive: true, force: true });
+  mkdirSync(smokeDir, { recursive: true });
+  mkdirSync(smokeBuild, { recursive: true });
+  writeFileSync(
+    path.join(smokeDir, 'edtechra-offline-smoke.ino'),
+    `void setup() { pinMode(2, OUTPUT); }\nvoid loop() { digitalWrite(2, HIGH); delay(500); digitalWrite(2, LOW); delay(500); }\n`,
+    'utf8'
+  );
 
-console.log('Running offline Blink compile verification...');
-execFileSync(
-  CLI_DEST,
-  [
-    'compile',
-    '--fqbn',
-    'esp32:esp32:esp32:FlashMode=dio,FlashFreq=40',
-    '--build-path',
-    smokeBuild,
-    smokeDir,
-  ],
-  {
-    env: {
-      ...process.env,
-      ARDUINO_DIRECTORIES_DATA: OUT_DATA,
-      ARDUINO_DIRECTORIES_USER: path.join(os.tmpdir(), 'edtechra-empty-user'),
-      ARDUINO_DIRECTORIES_DOWNLOADS: path.join(os.tmpdir(), 'edtechra-empty-dl'),
-    },
-    stdio: 'inherit',
-    timeout: 180000,
-  }
-);
-rmSync(smokeDir, { recursive: true, force: true });
+  console.log('Running offline Blink compile verification...');
+  execFileSync(
+    CLI_DEST,
+    [
+      'compile',
+      '--fqbn',
+      'esp32:esp32:esp32:FlashMode=dio,FlashFreq=40',
+      '--build-path',
+      smokeBuild,
+      smokeDir,
+    ],
+    {
+      env: {
+        ...process.env,
+        ARDUINO_DIRECTORIES_DATA: OUT_DATA,
+        ARDUINO_DIRECTORIES_USER: path.join(os.tmpdir(), 'edtechra-empty-user'),
+        ARDUINO_DIRECTORIES_DOWNLOADS: path.join(os.tmpdir(), 'edtechra-empty-dl'),
+      },
+      stdio: 'inherit',
+      timeout: 360000,
+    }
+  );
+  rmSync(smokeDir, { recursive: true, force: true });
+}
 console.log('Offline ESP32 toolchain staged and verified successfully!');

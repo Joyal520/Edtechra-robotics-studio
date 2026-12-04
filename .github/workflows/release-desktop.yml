@@ -1,0 +1,77 @@
+name: Build & Auto-Publish EdTechra ESP32 Studio Desktop App
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'electron/**'
+      - 'scripts/**'
+      - 'electron-builder.yml'
+      - 'package.json'
+      - '.github/workflows/release-desktop.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: desktop-release
+  cancel-in-progress: true
+
+jobs:
+  release-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install npm dependencies
+        run: npm ci
+
+      - name: Stamp monotonic desktop release version (1.1.<run_number>)
+        shell: pwsh
+        run: |
+          $ver = "1.1.${{ github.run_number }}"
+          npm version $ver --no-git-tag-version --allow-same-version
+          Write-Host "Stamped desktop version: $ver"
+
+      - name: Cache Arduino CLI & ESP32 3.3.13 Core
+        id: esp32-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            tools/arduino-cli
+            ~/AppData/Local/Arduino15/packages/builtin
+            ~/AppData/Local/Arduino15/packages/esp32
+          key: win-esp32-core-3.3.13-v1
+
+      - name: Install Arduino CLI & ESP32 Core (if cache miss)
+        if: steps.esp32-cache.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path "tools/arduino-cli" | Out-Null
+          Invoke-WebRequest -Uri "https://github.com/arduino/arduino-cli/releases/download/v1.1.1/arduino-cli_1.1.1_Windows_64bit.zip" -OutFile "$env:TEMP\arduino-cli.zip"
+          Expand-Archive -Path "$env:TEMP\arduino-cli.zip" -DestinationPath "tools/arduino-cli" -Force
+          .\tools\arduino-cli\arduino-cli.exe core update-index --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+          .\tools\arduino-cli\arduino-cli.exe core install esp32:esp32@3.3.13 --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+
+      - name: Stage offline ESP32 toolchain & curated libraries
+        shell: pwsh
+        run: node scripts/stage-toolchain.mjs --skip-smoke
+
+      - name: Build Frontend & Electron bundles
+        run: |
+          npm run build
+          npm run build:electron
+
+      - name: Package & Publish Windows Installer + Auto-Update Feed to GitHub Releases
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: npx electron-builder --win --publish always --config.compression=normal

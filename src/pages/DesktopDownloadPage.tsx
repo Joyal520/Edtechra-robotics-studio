@@ -30,7 +30,7 @@ export const DesktopDownloadPage: React.FC = () => {
         }}
       >
         <div style={{ maxWidth: 640 }}>
-          <span className="tag" style={{ marginBottom: 10 }}>WINDOWS DESKTOP IDE • v1.0.0 • OFFLINE READY</span>
+          <span className="tag" style={{ marginBottom: 10 }}>WINDOWS DESKTOP IDE • AUTO-UPDATING • OFFLINE READY</span>
           <h1 style={{ marginBottom: 6 }}>EDTECHRA ESP32 STUDIO</h1>
           <p className="muted" style={{ fontSize: 16, margin: '0 0 18px' }}>
             Write, compile and upload ESP32 programs directly from your computer.

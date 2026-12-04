@@ -1,9 +1,17 @@
 import { app, BrowserWindow, dialog, ipcMain, Menu } from 'electron';
+import electronUpdater from 'electron-updater';
 import { existsSync, promises as fs } from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { SerialPort } from 'serialport';
-import type { DesktopProject, SerialPortCandidate, UploadProgressEvent } from '../src/desktop/desktopTypes';
+import type {
+  DesktopProject,
+  DesktopUpdateStatus,
+  SerialPortCandidate,
+  UploadProgressEvent,
+} from '../src/desktop/desktopTypes';
+
+const { autoUpdater } = electronUpdater;
 import {
   compileSketch,
   getToolchainStatus,
@@ -97,7 +105,13 @@ async function startSerialMonitorInternal(portPath: string, baudRate: number): P
   await stopSerialMonitorInternal();
 
   return new Promise((resolve) => {
-    const serial = new SerialPort({ path: portPath, baudRate: baudRate || 115200, autoOpen: false });
+    // CRITICAL: hupcl: false prevents Windows SetCommState from asserting DTR=1 (which pulls GPIO0 low on ESP32)
+    const serial = new SerialPort({
+      path: portPath,
+      baudRate: baudRate || 115200,
+      hupcl: false,
+      autoOpen: false,
+    });
     serial.on('data', (chunk: Buffer) => {
       sendToRenderer('desktop:serial-data', chunk.toString('utf8'));
     });
@@ -116,11 +130,80 @@ async function startSerialMonitorInternal(portPath: string, baudRate: number): P
         resolve({ ok: false, error: err.message });
         return;
       }
-      activeMonitorPort = serial;
-      sendToRenderer('desktop:serial-status', { connected: true, port: portPath });
-      resolve({ ok: true });
+      serial.set({ dtr: false, rts: false }, () => {
+        activeMonitorPort = serial;
+        sendToRenderer('desktop:serial-status', { connected: true, port: portPath });
+        resolve({ ok: true });
+      });
     });
   });
+}
+
+/**
+ * Pulses RTS (with DTR=false) to guarantee the ESP32 exits ROM download mode and boots the sketch.
+ * Also detects if the student is still holding down the physical BOOT button (boot:0x03 / DOWNLOAD_BOOT)
+ * and keeps retrying automatically until they release BOOT and SPI_FAST_FLASH_BOOT starts!
+ */
+async function ensureNormalFlashBoot(
+  portPath: string,
+  emit: (ev: UploadProgressEvent) => void
+): Promise<void> {
+  const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
+  // Give Windows CP210x / CH340 driver time to release esptool's handle cleanly
+  await wait(400);
+
+  const serial = new SerialPort({
+    path: portPath,
+    baudRate: 115200,
+    hupcl: false,
+    autoOpen: false,
+  });
+
+  const opened = await new Promise<boolean>((resolve) => {
+    serial.open((err) => resolve(!err));
+  });
+  if (!opened) return;
+
+  let bootBuffer = '';
+  serial.on('data', (chunk: Buffer) => {
+    bootBuffer += chunk.toString('utf8');
+  });
+  serial.on('error', () => {
+    // ignore transient port errors during reset
+  });
+
+  const setLines = (opts: { dtr: boolean; rts: boolean }) =>
+    new Promise<void>((resolve) => serial.set(opts, () => resolve()));
+
+  try {
+    for (let attempt = 0; attempt < 12; attempt++) {
+      bootBuffer = '';
+      await setLines({ dtr: false, rts: true });
+      await wait(140);
+      await setLines({ dtr: false, rts: false });
+      await wait(380);
+
+      const inDownloadBoot = /DOWNLOAD_BOOT|waiting for download|boot:0x0?3\b/i.test(bootBuffer);
+      if (!inDownloadBoot) {
+        break;
+      }
+
+      emit({
+        stage: 'uploading',
+        percent: 95,
+        message: 'Almost done! Release the BOOT button on your ESP32 now so your program can start...',
+      });
+      await wait(700);
+    }
+  } finally {
+    await setLines({ dtr: false, rts: false }).catch(() => {});
+    await new Promise<void>((resolve) => {
+      if (!serial.isOpen) return resolve();
+      serial.close(() => resolve());
+    });
+    await wait(300);
+  }
 }
 
 function sanitizeProjectId(id: string): string {
@@ -329,7 +412,7 @@ function registerIpcHandlers(): void {
   ipcMain.handle('desktop:verify', async (_e, payload: { code: string; fqbn: string; projectName?: string }) => {
     const res = await compileSketch(toolchainPaths, payload.code, payload.fqbn, payload.projectName);
     if (res.buildDir) {
-      await fs.rm(path.dirname(res.buildDir), { recursive: true, force: true }).catch(() => {});
+      await fs.rm(res.buildDir, { recursive: true, force: true }).catch(() => {});
     }
     return res;
   });
@@ -392,8 +475,14 @@ function registerIpcHandlers(): void {
         emit({ stage: 'uploading', percent: 40, message: `Uploading firmware to ${payload.port}...` });
         const uploadRes = await uploadCompiledSketch(toolchainPaths, compileRes.buildDir, payload.fqbn, payload.port, emit);
 
-        if (uploadRes.ok && (payload.reopenMonitor || wasMonitoring)) {
-          await startSerialMonitorInternal(payload.port, payload.monitorBaud || 115200);
+        if (uploadRes.ok) {
+          emit({ stage: 'uploading', percent: 94, message: 'Resetting ESP32 and starting your program...' });
+          await ensureNormalFlashBoot(payload.port, emit);
+          emit({ stage: 'done', percent: 100, message: 'Upload complete — program running on ESP32!' });
+
+          if (wasMonitoring && payload.reopenMonitor !== false) {
+            await startSerialMonitorInternal(payload.port, payload.monitorBaud || 115200);
+          }
         }
 
         return uploadRes;
@@ -452,6 +541,81 @@ function registerIpcHandlers(): void {
   ipcMain.handle('desktop:libs-installed', () => listInstalledLibraries(toolchainPaths));
   ipcMain.handle('desktop:libs-search', (_e, query: string) => searchLibraries(toolchainPaths, query));
   ipcMain.handle('desktop:libs-install', (_e, name: string) => installLibrary(toolchainPaths, name));
+
+  ipcMain.handle('desktop:check-updates', async () => {
+    if (!app.isPackaged) return { ok: false };
+    try {
+      await autoUpdater.checkForUpdates();
+      return { ok: true };
+    } catch {
+      return { ok: false };
+    }
+  });
+
+  ipcMain.handle('desktop:install-update', () => {
+    setImmediate(() => {
+      stopSerialMonitorInternal().finally(() => {
+        bridgeServer?.close();
+        autoUpdater.quitAndInstall(false, true);
+      });
+    });
+  });
+}
+
+function setupAutoUpdater(): void {
+  if (!app.isPackaged) return;
+
+  autoUpdater.autoDownload = true;
+  autoUpdater.autoInstallOnAppQuit = true;
+
+  const emitUpdate = (status: DesktopUpdateStatus) => sendToRenderer('desktop:update-status', status);
+
+  autoUpdater.on('checking-for-update', () => {
+    emitUpdate({ state: 'checking' });
+  });
+
+  autoUpdater.on('update-available', (info) => {
+    emitUpdate({
+      state: 'available',
+      version: info.version,
+      message: `Downloading update v${info.version}...`,
+    });
+  });
+
+  autoUpdater.on('download-progress', (prog) => {
+    emitUpdate({
+      state: 'downloading',
+      percent: Math.round(prog.percent),
+      message: `Downloading update (${Math.round(prog.percent)}%)...`,
+    });
+  });
+
+  autoUpdater.on('update-downloaded', (info) => {
+    emitUpdate({
+      state: 'downloaded',
+      version: info.version,
+      percent: 100,
+      message: `Update v${info.version} ready — click to restart & apply`,
+    });
+  });
+
+  autoUpdater.on('update-not-available', () => {
+    emitUpdate({ state: 'up-to-date' });
+  });
+
+  autoUpdater.on('error', () => {
+    // Silently ignore when offline so offline mode works without popups
+    emitUpdate({ state: 'error' });
+  });
+
+  // Check shortly after startup and every 20 minutes while open
+  setTimeout(() => {
+    autoUpdater.checkForUpdates().catch(() => {});
+  }, 4000);
+
+  setInterval(() => {
+    autoUpdater.checkForUpdates().catch(() => {});
+  }, 20 * 60 * 1000);
 }
 
 app.on('second-instance', (_event, argv) => {
@@ -480,6 +644,7 @@ app.whenReady().then(() => {
   registerIpcHandlers();
   startLocalBridge();
   createWindow();
+  setupAutoUpdater();
 
   const initialUrl = process.argv.find((a) => a.startsWith('edtechra-studio://'));
   if (initialUrl) handleProtocolUrl(initialUrl);

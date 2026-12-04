@@ -14,18 +14,22 @@ export const DESKTOP_EXAMPLES: BuiltinExample[] = [
     name: 'Blink Built-in LED',
     summary: 'Blinks the blue onboard LED on GPIO 2 every 1 second.',
     instructions:
-      'No extra wires needed! Plug in your ESP32 DevKit via USB, click Verify, then click Upload to ESP32. Watch the blue LED on GPIO 2 blink.',
+      'No extra wires needed! Plug in your ESP32 DevKit via USB, click UPLOAD TO ESP32 (hold BOOT if Connecting pauses, then release BOOT once Uploading starts), and watch the blue LED on GPIO 2 blink.',
     code: `// Level 3: Blink Your ESP32 (Built-in LED on GPIO 2)
 int ledPin = 2;
 
 void setup() {
+  Serial.begin(115200);
   pinMode(ledPin, OUTPUT);
+  Serial.println("Blink started on GPIO 2!");
 }
 
 void loop() {
   digitalWrite(ledPin, HIGH);
+  Serial.println("LED ON");
   delay(1000);
   digitalWrite(ledPin, LOW);
+  Serial.println("LED OFF");
   delay(1000);
 }
 `,
@@ -64,18 +68,24 @@ void loop() {
     name: 'External Breadboard LED',
     summary: 'Controls an external LED + 330 ohm resistor on GPIO 23.',
     instructions:
-      'Connect GPIO 23 -> 330 ohm resistor -> LED long leg (+). Connect LED short leg (-) -> GND.',
+      'Connect GPIO 23 -> 330 ohm resistor -> LED long leg (+). Connect LED short leg (-) -> GND. (Also mirrors onto onboard GPIO 2 LED!)',
     code: `// Level 4: External LED on GPIO 23
 int ledPin = 23;
 
 void setup() {
+  Serial.begin(115200);
   pinMode(ledPin, OUTPUT);
+  pinMode(2, OUTPUT);
 }
 
 void loop() {
   digitalWrite(ledPin, HIGH);
+  digitalWrite(2, HIGH);
+  Serial.println("External LED (GPIO 23): ON");
   delay(800);
   digitalWrite(ledPin, LOW);
+  digitalWrite(2, LOW);
+  Serial.println("External LED (GPIO 23): OFF");
   delay(800);
 }
 `,
@@ -84,24 +94,29 @@ void loop() {
     id: 'sos-morse',
     level: 5,
     name: 'S-O-S Morse Beacon',
-    summary: 'Flashes S-O-S (... --- ...) using an LED on GPIO 23.',
+    summary: 'Flashes S-O-S (... --- ...) using an LED on GPIO 23 & onboard GPIO 2.',
     instructions:
-      'Connect an LED + 330 ohm resistor to GPIO 23 and GND (or change ledPin to 2 for the onboard LED).',
+      'Connect an LED + 330 ohm resistor to GPIO 23 and GND (also flashes the built-in GPIO 2 LED).',
     code: `// Level 5: S-O-S Morse Code Signal
 int ledPin = 23;
 
 void flash(int durationMs) {
   digitalWrite(ledPin, HIGH);
+  digitalWrite(2, HIGH);
   delay(durationMs);
   digitalWrite(ledPin, LOW);
+  digitalWrite(2, LOW);
   delay(200);
 }
 
 void setup() {
+  Serial.begin(115200);
   pinMode(ledPin, OUTPUT);
+  pinMode(2, OUTPUT);
 }
 
 void loop() {
+  Serial.println("Broadcasting S-O-S...");
   // S (3 short)
   for (int i = 0; i < 3; i++) flash(200);
   delay(400);
@@ -127,26 +142,34 @@ int yellowLed = 22;
 int greenLed = 21;
 
 void setup() {
+  Serial.begin(115200);
   pinMode(redLed, OUTPUT);
   pinMode(yellowLed, OUTPUT);
   pinMode(greenLed, OUTPUT);
+  pinMode(2, OUTPUT);
 }
 
 void loop() {
   // Green ON
+  Serial.println("Traffic Light: GREEN (GPIO 21)");
   digitalWrite(greenLed, HIGH);
   digitalWrite(yellowLed, LOW);
   digitalWrite(redLed, LOW);
+  digitalWrite(2, HIGH);
   delay(4000);
 
   // Yellow ON
+  Serial.println("Traffic Light: YELLOW (GPIO 22)");
   digitalWrite(greenLed, LOW);
   digitalWrite(yellowLed, HIGH);
+  digitalWrite(2, LOW);
   delay(1500);
 
   // Red ON
+  Serial.println("Traffic Light: RED (GPIO 23)");
   digitalWrite(yellowLed, LOW);
   digitalWrite(redLed, HIGH);
+  digitalWrite(2, HIGH);
   delay(4000);
 }
 `,
@@ -163,13 +186,16 @@ int buttonPin = 18;
 int ledPin = 23;
 
 void setup() {
+  Serial.begin(115200);
   pinMode(buttonPin, INPUT_PULLUP);
   pinMode(ledPin, OUTPUT);
+  pinMode(2, OUTPUT);
 }
 
 void loop() {
   int pressed = (digitalRead(buttonPin) == LOW);
   digitalWrite(ledPin, pressed ? HIGH : LOW);
+  digitalWrite(2, pressed ? HIGH : LOW);
   delay(20);
 }
 `,
@@ -186,10 +212,12 @@ int buzzerPin = 19;
 int notes[] = { 262, 294, 330, 392, 523 };
 
 void setup() {
+  Serial.begin(115200);
   pinMode(buzzerPin, OUTPUT);
 }
 
 void loop() {
+  Serial.println("Playing melody on GPIO 19...");
   for (int i = 0; i < 5; i++) {
     tone(buzzerPin, notes[i], 250);
     delay(320);
@@ -210,6 +238,8 @@ void loop() {
 int leds[] = { 23, 22, 21, 19 };
 
 void setup() {
+  Serial.begin(115200);
+  pinMode(2, OUTPUT);
   for (int i = 0; i < 4; i++) {
     pinMode(leds[i], OUTPUT);
   }
@@ -219,12 +249,14 @@ void loop() {
   // Forward sweep
   for (int i = 0; i < 4; i++) {
     digitalWrite(leds[i], HIGH);
+    digitalWrite(2, i % 2 == 0 ? HIGH : LOW);
     delay(120);
     digitalWrite(leds[i], LOW);
   }
   // Reverse sweep
   for (int i = 2; i >= 1; i--) {
     digitalWrite(leds[i], HIGH);
+    digitalWrite(2, HIGH);
     delay(120);
     digitalWrite(leds[i], LOW);
   }

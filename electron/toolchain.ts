@@ -33,38 +33,67 @@ export function normalizeFqbn(fqbn: string): string {
 export interface ToolchainPaths {
   cliBin: string;
   bundledDataDir: string | null;
+  activePackagesDir: string;
   userDir: string;
   projectsDir: string;
+  workspaceDir: string;
   buildCacheDir: string;
   offlineMode: boolean;
 }
 
-export function resolveToolchainPaths(appRoot: string, resourcesPath: string, userDataPath: string, isPackaged: boolean): ToolchainPaths {
+export function resolveToolchainPaths(
+  appRoot: string,
+  resourcesPath: string,
+  userDataPath: string,
+  isPackaged: boolean
+): ToolchainPaths {
   const exeName = process.platform === 'win32' ? 'arduino-cli.exe' : 'arduino-cli';
   const packagedToolchain = path.join(resourcesPath, 'toolchain');
   const packagedCli = path.join(packagedToolchain, exeName);
   const packagedData = path.join(packagedToolchain, 'data');
+
+  const devToolchain = path.join(appRoot, 'resources', 'toolchain');
+  const devData = path.join(devToolchain, 'data');
   const devCli = path.join(appRoot, 'tools', 'arduino-cli', exeName);
 
-  const cliBin = isPackaged && existsSync(packagedCli) ? packagedCli : existsSync(devCli) ? devCli : exeName;
-  const bundledDataDir = existsSync(packagedData) ? packagedData : null;
+  const cliBin =
+    isPackaged && existsSync(packagedCli)
+      ? packagedCli
+      : existsSync(path.join(devToolchain, exeName))
+      ? path.join(devToolchain, exeName)
+      : existsSync(devCli)
+      ? devCli
+      : exeName;
+
+  const bundledDataDir =
+    isPackaged && existsSync(packagedData)
+      ? packagedData
+      : existsSync(devData)
+      ? devData
+      : null;
+
+  const defaultArduino15 = path.join(process.env.LOCALAPPDATA || os.homedir(), 'Arduino15');
+  const activePackagesDir = path.join(bundledDataDir || defaultArduino15, 'packages');
 
   const userDir = path.join(userDataPath, 'arduino-user');
   const projectsDir = path.join(userDataPath, 'projects');
+  const workspaceDir = path.join(os.tmpdir(), 'edtechra-esp32-workspace');
   const buildCacheDir = path.join(os.tmpdir(), 'edtechra-esp32-desktop-cache');
 
   return {
     cliBin,
     bundledDataDir,
+    activePackagesDir,
     userDir,
     projectsDir,
+    workspaceDir,
     buildCacheDir,
     offlineMode: Boolean(bundledDataDir),
   };
 }
 
 function buildCliEnv(paths: ToolchainPaths): NodeJS.ProcessEnv {
-  const env: NodeJS.ProcessEnv = { ...process.env };
+  const env: NodeJS.ProcessEnv = { ...process.env, PYTHONUNBUFFERED: '1' };
   env.ARDUINO_DIRECTORIES_USER = paths.userDir;
   if (paths.bundledDataDir) {
     env.ARDUINO_DIRECTORIES_DATA = paths.bundledDataDir;
@@ -99,7 +128,9 @@ export async function getToolchainStatus(paths: ToolchainPaths): Promise<Toolcha
         env,
         timeout: 20000,
       });
-      const cores = JSON.parse(stdout) as { platforms?: { id: string; installed_version?: string }[] } | { id: string; installed_version?: string }[];
+      const cores = JSON.parse(stdout) as
+        | { platforms?: { id: string; installed_version?: string }[] }
+        | { id: string; installed_version?: string }[];
       const list = Array.isArray(cores) ? cores : cores.platforms || [];
       const esp = list.find((c) => c.id === 'esp32:esp32');
       if (esp) {
@@ -144,19 +175,22 @@ export async function compileSketch(
   await fs.mkdir(paths.userDir, { recursive: true });
   await fs.mkdir(paths.buildCacheDir, { recursive: true });
 
+  // Use a stable sketch path so arduino-cli reuses the precompiled ESP32 core (~4s incremental builds!)
   const safeFolderName = 'edtechra_sketch';
-  const tmpRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'edtechra-compile-'));
-  const sketchDir = path.join(tmpRoot, safeFolderName);
-  const buildDir = path.join(tmpRoot, 'build');
+  const sketchDir = path.join(paths.workspaceDir, safeFolderName);
+  const buildDir = path.join(paths.workspaceDir, `out_${Date.now()}`);
   await fs.mkdir(sketchDir, { recursive: true });
   await fs.mkdir(buildDir, { recursive: true });
 
   const sketchFile = path.join(sketchDir, `${safeFolderName}.ino`);
   await fs.writeFile(sketchFile, code, 'utf8');
 
+  // Force sketch mtime bump so arduino-cli always recompiles the .ino file
+  const now = new Date();
+  await fs.utimes(sketchFile, now, now).catch(() => {});
+
   const env = buildCliEnv(paths);
 
-  // Merge bundled curated libraries if present alongside user libraries
   const librariesFlags: string[] = [];
   if (paths.bundledDataDir) {
     const bundledLibs = path.join(path.dirname(paths.bundledDataDir), 'libraries');
@@ -197,7 +231,7 @@ export async function compileSketch(
     const stderr = e.stderr || e.message || 'Compilation failed.';
     const diag = parseCompileDiagnostics(stderr, stdout);
 
-    await fs.rm(tmpRoot, { recursive: true, force: true }).catch(() => {});
+    await fs.rm(buildDir, { recursive: true, force: true }).catch(() => {});
 
     return {
       ok: false,
@@ -211,6 +245,36 @@ export async function compileSketch(
   }
 }
 
+async function findFirstExisting(candidates: string[]): Promise<string | null> {
+  for (const c of candidates) {
+    if (existsSync(c)) return c;
+  }
+  return null;
+}
+
+async function resolveEsptoolAndBootApp0(paths: ToolchainPaths): Promise<{ esptoolBin: string | null; bootApp0: string | null }> {
+  const espRoot = path.join(paths.activePackagesDir, 'esp32');
+  const esptoolDir = path.join(espRoot, 'tools', 'esptool_py');
+  const hwDir = path.join(espRoot, 'hardware', 'esp32');
+  const exe = process.platform === 'win32' ? 'esptool.exe' : 'esptool';
+
+  let esptoolBin: string | null = null;
+  if (existsSync(esptoolDir)) {
+    const versions = (await fs.readdir(esptoolDir).catch(() => [])).sort().reverse();
+    esptoolBin = await findFirstExisting(versions.map((v) => path.join(esptoolDir, v, exe)));
+  }
+
+  let bootApp0: string | null = null;
+  if (existsSync(hwDir)) {
+    const versions = (await fs.readdir(hwDir).catch(() => [])).sort().reverse();
+    bootApp0 = await findFirstExisting(
+      versions.map((v) => path.join(hwDir, v, 'tools', 'partitions', 'boot_app0.bin'))
+    );
+  }
+
+  return { esptoolBin, bootApp0 };
+}
+
 export async function uploadCompiledSketch(
   paths: ToolchainPaths,
   buildDir: string,
@@ -221,12 +285,57 @@ export async function uploadCompiledSketch(
   const fqbn = normalizeFqbn(fqbnInput);
   const env = buildCliEnv(paths);
 
+  const files = await fs.readdir(buildDir).catch(() => [] as string[]);
+  const bootloader = files.find((f) => f.endsWith('.bootloader.bin'));
+  const partitions = files.find((f) => f.endsWith('.partitions.bin'));
+  const appBin = files.find(
+    (f) => f.endsWith('.ino.bin') && !f.endsWith('.bootloader.bin') && !f.endsWith('.partitions.bin')
+  );
+  const { esptoolBin, bootApp0 } = await resolveEsptoolAndBootApp0(paths);
+
+  let cmd = paths.cliBin;
+  let args = ['upload', '-v', '-p', port, '--fqbn', fqbn, '--input-dir', buildDir];
+
+  // Prefer direct esptool invocation with explicit DIO 40MHz + 460800 baud for universal board compatibility & unbuffered progress
+  if (esptoolBin && bootloader && partitions && appBin && fqbn.startsWith('esp32:esp32:esp32:')) {
+    cmd = esptoolBin;
+    args = [
+      '--chip',
+      'esp32',
+      '--port',
+      port,
+      '--baud',
+      '460800',
+      '--before',
+      'default-reset',
+      '--after',
+      'hard-reset',
+      'write-flash',
+      '-z',
+      '--flash-mode',
+      'dio',
+      '--flash-freq',
+      '40m',
+      '--flash-size',
+      '4MB',
+      '0x1000',
+      path.join(buildDir, bootloader),
+      '0x8000',
+      path.join(buildDir, partitions),
+      ...(bootApp0 ? ['0xe000', bootApp0] : []),
+      '0x10000',
+      path.join(buildDir, appBin),
+    ];
+  }
+
+  onProgress({
+    stage: 'uploading',
+    percent: 40,
+    message: `Connecting to ESP32 on ${port} (Hold the BOOT button on your ESP32 if it pauses)...`,
+  });
+
   return new Promise((resolve) => {
-    const child = spawn(
-      paths.cliBin,
-      ['upload', '-p', port, '--fqbn', fqbn, '--input-dir', buildDir],
-      { env }
-    );
+    const child = spawn(cmd, args, { env });
 
     let out = '';
     let errOut = '';
@@ -236,20 +345,26 @@ export async function uploadCompiledSketch(
       if (isErr) errOut += text;
       else out += text;
 
-      const pctMatch = text.match(/\((\d+)\s*%\)/);
-      if (pctMatch) {
-        const rawPct = Number(pctMatch[1]);
-        const scaled = Math.min(98, 45 + Math.round(rawPct * 0.53));
+      const pctMatches = [...text.matchAll(/\((\d+)\s*%\)/g)];
+      if (pctMatches.length > 0) {
+        const rawPct = Number(pctMatches[pctMatches.length - 1][1]);
+        const scaled = Math.min(92, 46 + Math.round(rawPct * 0.46));
         onProgress({
           stage: 'uploading',
           percent: scaled,
-          message: `Uploading firmware to ESP32 (${rawPct}%)...`,
+          message: `Uploading firmware (${rawPct}%) — You can release the BOOT button now!`,
+        });
+      } else if (/writing at|erasing flash|stub running/i.test(text)) {
+        onProgress({
+          stage: 'uploading',
+          percent: 46,
+          message: 'Connected! Uploading firmware — You can release the BOOT button now!',
         });
       } else if (/connecting/i.test(text)) {
         onProgress({
           stage: 'uploading',
           percent: 42,
-          message: 'Connecting to ESP32 bootloader (hold BOOT if it pauses)...',
+          message: 'Connecting to ESP32 bootloader — Hold down the BOOT button on your ESP32...',
         });
       }
     };
@@ -258,11 +373,10 @@ export async function uploadCompiledSketch(
     child.stderr.on('data', (d: Buffer) => handleChunk(d, true));
 
     child.on('close', async (code) => {
-      await fs.rm(path.dirname(buildDir), { recursive: true, force: true }).catch(() => {});
+      await fs.rm(buildDir, { recursive: true, force: true }).catch(() => {});
       const rawReport = `${out}\n${errOut}`.trim();
 
       if (code === 0) {
-        onProgress({ stage: 'done', percent: 100, message: 'Upload complete!' });
         resolve({
           ok: true,
           stage: 'done',
@@ -284,7 +398,7 @@ export async function uploadCompiledSketch(
     });
 
     child.on('error', async (err) => {
-      await fs.rm(path.dirname(buildDir), { recursive: true, force: true }).catch(() => {});
+      await fs.rm(buildDir, { recursive: true, force: true }).catch(() => {});
       resolve({
         ok: false,
         stage: 'upload',
@@ -309,7 +423,6 @@ export async function listInstalledLibraries(paths: ToolchainPaths): Promise<str
     'Preferences (Built-in ESP32)',
   ]);
 
-  // Also check bundled curated libraries folder
   if (paths.bundledDataDir) {
     const bundledLibs = path.join(path.dirname(paths.bundledDataDir), 'libraries');
     if (existsSync(bundledLibs)) {

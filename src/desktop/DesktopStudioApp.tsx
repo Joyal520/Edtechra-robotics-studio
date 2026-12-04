@@ -34,6 +34,7 @@ import { DESKTOP_EXAMPLES } from './desktopExamples';
 import type {
   DesktopCompileResponse,
   DesktopProject,
+  DesktopUpdateStatus,
   DesktopUploadResponse,
   LibrarySearchItem,
   SerialPortCandidate,
@@ -55,7 +56,8 @@ const BAUD_RATES = [9600, 57600, 115200, 230400];
 export const DesktopStudioApp: React.FC = () => {
   const desktop = window.edtechraDesktop;
 
-  const [appVersion, setAppVersion] = useState('1.0.0');
+  const [appVersion, setAppVersion] = useState('1.1.0');
+  const [updateStatus, setUpdateStatus] = useState<DesktopUpdateStatus | null>(null);
   const [toolchain, setToolchain] = useState<ToolchainStatus | null>(null);
   const [ports, setPorts] = useState<SerialPortCandidate[]>([]);
   const [selectedPort, setSelectedPort] = useState<string>('');
@@ -125,6 +127,7 @@ export const DesktopStudioApp: React.FC = () => {
   }, [desktop]);
 
   useEffect(() => {
+    document.title = 'EdTechra ESP32 Studio';
     if (!desktop) return;
     desktop.getAppVersion().then(setAppVersion).catch(() => {});
     desktop.getToolchainStatus().then(setToolchain).catch(() => {});
@@ -163,12 +166,15 @@ export const DesktopStudioApp: React.FC = () => {
       setBottomTab('output');
     });
 
+    const unsubUpdate = desktop.onUpdateStatus((st) => setUpdateStatus(st));
+
     return () => {
       unsubPorts();
       unsubProgress();
       unsubSerial();
       unsubSerialStatus();
       unsubExternal();
+      unsubUpdate();
     };
   }, [desktop, refreshPorts, refreshProjects, refreshLibraries]);
 
@@ -218,15 +224,16 @@ export const DesktopStudioApp: React.FC = () => {
     setProgress({ stage: 'saving', percent: 8, message: 'Saving sketch before compiling...' });
 
     try {
-      const saved = await desktop.saveProject({
-        id: projectId,
-        name: projectName,
-        code,
-        boardFqbn,
-        instructions,
-      });
-      setProjectId(saved.id);
-      refreshProjects();
+      if (projectId) {
+        await desktop.saveProject({
+          id: projectId,
+          name: projectName,
+          code,
+          boardFqbn,
+          instructions,
+        });
+        refreshProjects();
+      }
 
       const res = await desktop.uploadToESP32({
         code,
@@ -356,8 +363,24 @@ export const DesktopStudioApp: React.FC = () => {
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <div className="brand-logo" style={{ width: 34, height: 34, fontSize: 16 }}>E</div>
           <div>
-            <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--primary)', letterSpacing: '0.06em' }}>
-              EDTECHRA ESP32 STUDIO • v{appVersion}
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <span style={{ fontSize: 11, fontWeight: 800, color: 'var(--primary)', letterSpacing: '0.06em' }}>
+                EDTECHRA ESP32 STUDIO • v{appVersion}
+              </span>
+              {updateStatus?.state === 'downloading' && (
+                <span className="tag" style={{ fontSize: 10.5, padding: '2px 7px' }}>
+                  Updating {updateStatus.percent ?? 0}%...
+                </span>
+              )}
+              {updateStatus?.state === 'downloaded' && (
+                <button
+                  className="btn btn-primary btn-sm"
+                  style={{ padding: '2px 8px', fontSize: 11 }}
+                  onClick={() => desktop?.installUpdateNow()}
+                >
+                  <RefreshCw size={11} /> Restart to Update (v{updateStatus.version})
+                </button>
+              )}
             </div>
             <input
               value={projectName}
@@ -744,8 +767,24 @@ export const DesktopStudioApp: React.FC = () => {
               {bottomTab === 'output' && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                   {uploading && progress && (
-                    <div>
-                      <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 6 }}>{progress.message}</div>
+                    <div
+                      style={{
+                        padding: '12px 14px',
+                        borderRadius: 10,
+                        background: /BOOT/i.test(progress.message) ? 'var(--warning-bg)' : '#EFF6FF',
+                        border: `1.5px solid ${/BOOT/i.test(progress.message) ? 'var(--warning)' : 'var(--primary-border)'}`,
+                      }}
+                    >
+                      <div
+                        style={{
+                          fontSize: 13.5,
+                          fontWeight: 800,
+                          marginBottom: 8,
+                          color: /BOOT/i.test(progress.message) ? '#92400E' : 'var(--primary)',
+                        }}
+                      >
+                        {progress.message}
+                      </div>
                       <div className="progress-track">
                         <div className="progress-fill" style={{ width: `${progress.percent}%` }} />
                       </div>

@@ -10,7 +10,7 @@ await Promise.all([
     platform: 'node',
     format: 'cjs',
     outfile: 'dist-electron/main.cjs',
-    external: ['electron', 'serialport'],
+    external: ['electron', 'serialport', 'electron-updater'],
     sourcemap: false,
   }),
   build({

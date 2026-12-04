@@ -25,6 +25,12 @@ protocols:
     schemes:
       - edtechra-studio
 
+publish:
+  - provider: github
+    owner: Joyal520
+    repo: Edtechra-robotics-studio
+    releaseType: release
+
 win:
   target:
     - target: nsis
