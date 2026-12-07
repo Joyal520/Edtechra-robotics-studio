@@ -1,0 +1,163 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 840" role="img" aria-label="Complete Circuit Diagram: Soil Moisture Traffic Light System with ESP32 GPIO 34, 25, 26, 27">
+  <rect width="1200" height="840" fill="#ffffff"/>
+  <text x="44" y="52" font-family="system-ui,Segoe UI,sans-serif" font-size="28" font-weight="800" fill="#0f1f3d">Soil Moisture Traffic Light System — Complete Circuit Diagram</text>
+  <text x="44" y="82" font-family="system-ui,Segoe UI,sans-serif" font-size="17" fill="#556581">Soil AO → GPIO 34 (3.3V) | Red → GPIO 25 | Yellow → GPIO 26 | Green → GPIO 27</text>
+  <line x1="44" y1="98" x2="1156" y2="98" stroke="#e2e8f0" stroke-width="2"/>
+  <line x1="44" y1="98" x2="260" y2="98" stroke="#1d6fe8" stroke-width="4"/>
+
+  <!-- ESP32 DevKit V1 -->
+  <g transform="translate(150, 140)">
+    <rect x="0" y="0" width="190" height="530" rx="14" fill="#172745" stroke="#0f1f3d" stroke-width="3"/>
+    <path d="M58 42 V18 H74 V42 H90 V18 H106 V42 H122 V18 H134 V42" fill="none" stroke="#d4a017" stroke-width="4"/>
+    <rect x="38" y="56" width="114" height="128" rx="6" fill="#cbd5e1"/>
+    <text x="95" y="102" text-anchor="middle" font-family="system-ui,sans-serif" font-size="18" font-weight="800" fill="#0f1f3d">ESP-WROOM-32</text>
+    <text x="95" y="128" text-anchor="middle" font-family="system-ui,sans-serif" font-size="14" fill="#475569">DevKit V1</text>
+
+    <!-- Left Pins (GPIO 34, 25, 26, 27) -->
+    <g font-family="system-ui,sans-serif" font-size="14" fill="#94a3b8" text-anchor="end">
+      <circle cx="14" cy="70" r="4" fill="#172745" stroke="#eab308" stroke-width="2"/><text x="-10" y="75">EN</text>
+      <circle cx="14" cy="100" r="4" fill="#172745" stroke="#eab308" stroke-width="2"/><text x="-10" y="105">GPIO 36</text>
+      <circle cx="14" cy="130" r="4" fill="#172745" stroke="#eab308" stroke-width="2"/><text x="-10" y="135">GPIO 39</text>
+
+      <!-- GPIO 34 Highlight -->
+      <rect x="-98" y="146" width="84" height="26" rx="13" fill="#ecfeff" stroke="#0891b2" stroke-width="2"/>
+      <circle cx="14" cy="160" r="5" fill="#0891b2" stroke="#fff" stroke-width="2"/>
+      <text x="-56" y="164" text-anchor="middle" font-weight="800" fill="#0e7490">GPIO 34</text>
+
+      <circle cx="14" cy="190" r="4" fill="#172745" stroke="#eab308" stroke-width="2"/><text x="-10" y="195">GPIO 35</text>
+      <circle cx="14" cy="220" r="4" fill="#172745" stroke="#eab308" stroke-width="2"/><text x="-10" y="225">GPIO 32</text>
+      <circle cx="14" cy="250" r="4" fill="#172745" stroke="#eab308" stroke-width="2"/><text x="-10" y="255">GPIO 33</text>
+
+      <!-- GPIO 25 Red -->
+      <rect x="-98" y="266" width="84" height="26" rx="13" fill="#fef2f2" stroke="#dc2626" stroke-width="2"/>
+      <circle cx="14" cy="280" r="5" fill="#dc2626" stroke="#fff" stroke-width="2"/>
+      <text x="-56" y="284" text-anchor="middle" font-weight="800" fill="#b91c1c">GPIO 25</text>
+
+      <!-- GPIO 26 Yellow -->
+      <rect x="-98" y="296" width="84" height="26" rx="13" fill="#fefce8" stroke="#ca8a04" stroke-width="2"/>
+      <circle cx="14" cy="310" r="5" fill="#ca8a04" stroke="#fff" stroke-width="2"/>
+      <text x="-56" y="314" text-anchor="middle" font-weight="800" fill="#a16207">GPIO 26</text>
+
+      <!-- GPIO 27 Green -->
+      <rect x="-98" y="326" width="84" height="26" rx="13" fill="#f0fdf4" stroke="#16a34a" stroke-width="2"/>
+      <circle cx="14" cy="340" r="5" fill="#16a34a" stroke="#fff" stroke-width="2"/>
+      <text x="-56" y="344" text-anchor="middle" font-weight="800" fill="#15803d">GPIO 27</text>
+
+      <circle cx="14" cy="370" r="4" fill="#172745" stroke="#eab308" stroke-width="2"/><text x="-10" y="375">GPIO 14</text>
+      <circle cx="14" cy="400" r="4" fill="#172745" stroke="#eab308" stroke-width="2"/><text x="-10" y="405">GPIO 12</text>
+      <circle cx="14" cy="430" r="4" fill="#172745" stroke="#eab308" stroke-width="2"/><text x="-10" y="435">GPIO 13</text>
+      <circle cx="14" cy="460" r="4" fill="#172745" stroke="#eab308" stroke-width="2"/><text x="-10" y="465">GND</text>
+      <circle cx="14" cy="490" r="4" fill="#172745" stroke="#eab308" stroke-width="2"/><text x="-10" y="495">VIN</text>
+    </g>
+
+    <!-- Right Pins (GND & 3V3) -->
+    <g font-family="system-ui,sans-serif" font-size="14" fill="#94a3b8" text-anchor="start">
+      <circle cx="176" cy="70" r="4" fill="#172745" stroke="#eab308" stroke-width="2"/><text x="200" y="75">GPIO 23</text>
+      <circle cx="176" cy="100" r="4" fill="#172745" stroke="#eab308" stroke-width="2"/><text x="200" y="105">GPIO 22</text>
+      <circle cx="176" cy="160" r="4" fill="#172745" stroke="#eab308" stroke-width="2"/><text x="200" y="165">GPIO 21</text>
+
+      <!-- GND Highlight -->
+      <rect x="196" y="446" width="66" height="26" rx="13" fill="#f1f5f9" stroke="#0f1f3d" stroke-width="2"/>
+      <circle cx="176" cy="460" r="5" fill="#0f1f3d" stroke="#fff" stroke-width="2"/>
+      <text x="229" y="464" text-anchor="middle" font-weight="800" fill="#0f1f3d">GND</text>
+
+      <!-- 3V3 Highlight -->
+      <rect x="196" y="476" width="66" height="26" rx="13" fill="#fef2f2" stroke="#dc2626" stroke-width="2"/>
+      <circle cx="176" cy="490" r="5" fill="#dc2626" stroke="#fff" stroke-width="2"/>
+      <text x="229" y="494" text-anchor="middle" font-weight="800" fill="#dc2626">3V3</text>
+    </g>
+
+    <rect x="70" y="514" width="50" height="20" rx="4" fill="#cbd5e1" stroke="#64748b" stroke-width="2"/>
+    <text x="95" y="556" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13" fill="#475569">Micro-USB</text>
+  </g>
+
+  <!-- Capacitive Soil Moisture Sensor Module -->
+  <g transform="translate(520, 145)">
+    <rect x="0" y="0" width="230" height="175" rx="14" fill="#f8fafc" stroke="#1e293b" stroke-width="2.5"/>
+    <text x="115" y="34" text-anchor="middle" font-family="system-ui,sans-serif" font-size="18" font-weight="800" fill="#0f1f3d">Capacitive Soil Sensor</text>
+    <text x="115" y="56" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13" fill="#64748b">Analogue Output (3.3 V Safe)</text>
+    <!-- Probe graphic -->
+    <rect x="85" y="72" width="60" height="62" rx="6" fill="#0f172a"/>
+    <line x1="115" y1="84" x2="115" y2="124" stroke="#eab308" stroke-width="3"/>
+    <!-- Pins -->
+    <circle cx="52" cy="158" r="5" fill="#dc2626"/><text x="52" y="146" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13" font-weight="800" fill="#dc2626">VCC</text>
+    <circle cx="115" cy="158" r="5" fill="#0891b2"/><text x="115" y="146" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13" font-weight="800" fill="#0891b2">AO</text>
+    <circle cx="178" cy="158" r="5" fill="#0f1f3d"/><text x="178" y="146" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13" font-weight="800" fill="#0f1f3d">GND</text>
+  </g>
+
+  <!-- Traffic Light LEDs + 220 Ohm Resistors Block -->
+  <g transform="translate(520, 390)">
+    <rect x="0" y="0" width="560" height="270" rx="14" fill="#f8fafc" stroke="#1e293b" stroke-width="2.5"/>
+    <text x="280" y="34" text-anchor="middle" font-family="system-ui,sans-serif" font-size="18" font-weight="800" fill="#0f1f3d">Traffic Light LEDs (Each with 220 Ω Resistor)</text>
+
+    <!-- Row 1: Red LED (GPIO 25) -->
+    <g transform="translate(40, 78)">
+      <line x1="0" y1="0" x2="60" y2="0" stroke="#dc2626" stroke-width="4"/>
+      <rect x="60" y="-12" width="76" height="24" rx="6" fill="#e6cfa3" stroke="#b08952" stroke-width="2"/>
+      <text x="98" y="-18" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13" font-weight="700" fill="#0f1f3d">220 Ω</text>
+      <line x1="136" y1="0" x2="220" y2="0" stroke="#dc2626" stroke-width="4"/>
+      <circle cx="242" cy="0" r="20" fill="#ef4444" stroke="#991b1b" stroke-width="2.5"/>
+      <text x="212" y="-12" font-family="system-ui,sans-serif" font-size="14" font-weight="900" fill="#dc2626">+</text>
+      <text x="270" y="-12" font-family="system-ui,sans-serif" font-size="16" font-weight="900" fill="#0f1f3d">−</text>
+      <text x="330" y="5" font-family="system-ui,sans-serif" font-size="15" font-weight="800" fill="#b91c1c">RED (Dry Soil)</text>
+      <line x1="262" y1="0" x2="470" y2="0" stroke="#0f1f3d" stroke-width="4"/>
+    </g>
+
+    <!-- Row 2: Yellow LED (GPIO 26) -->
+    <g transform="translate(40, 146)">
+      <line x1="0" y1="0" x2="60" y2="0" stroke="#ca8a04" stroke-width="4"/>
+      <rect x="60" y="-12" width="76" height="24" rx="6" fill="#e6cfa3" stroke="#b08952" stroke-width="2"/>
+      <text x="98" y="-18" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13" font-weight="700" fill="#0f1f3d">220 Ω</text>
+      <line x1="136" y1="0" x2="220" y2="0" stroke="#ca8a04" stroke-width="4"/>
+      <circle cx="242" cy="0" r="20" fill="#facc15" stroke="#a16207" stroke-width="2.5"/>
+      <text x="212" y="-12" font-family="system-ui,sans-serif" font-size="14" font-weight="900" fill="#a16207">+</text>
+      <text x="270" y="-12" font-family="system-ui,sans-serif" font-size="16" font-weight="900" fill="#0f1f3d">−</text>
+      <text x="330" y="5" font-family="system-ui,sans-serif" font-size="15" font-weight="800" fill="#a16207">YELLOW (Average)</text>
+      <line x1="262" y1="0" x2="470" y2="0" stroke="#0f1f3d" stroke-width="4"/>
+    </g>
+
+    <!-- Row 3: Green LED (GPIO 27) -->
+    <g transform="translate(40, 214)">
+      <line x1="0" y1="0" x2="60" y2="0" stroke="#16a34a" stroke-width="4"/>
+      <rect x="60" y="-12" width="76" height="24" rx="6" fill="#e6cfa3" stroke="#b08952" stroke-width="2"/>
+      <text x="98" y="-18" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13" font-weight="700" fill="#0f1f3d">220 Ω</text>
+      <line x1="136" y1="0" x2="220" y2="0" stroke="#16a34a" stroke-width="4"/>
+      <circle cx="242" cy="0" r="20" fill="#22c55e" stroke="#166534" stroke-width="2.5"/>
+      <text x="212" y="-12" font-family="system-ui,sans-serif" font-size="14" font-weight="900" fill="#15803d">+</text>
+      <text x="270" y="-12" font-family="system-ui,sans-serif" font-size="16" font-weight="900" fill="#0f1f3d">−</text>
+      <text x="330" y="5" font-family="system-ui,sans-serif" font-size="15" font-weight="800" fill="#15803d">GREEN (Good)</text>
+      <line x1="262" y1="0" x2="470" y2="0" stroke="#0f1f3d" stroke-width="4"/>
+    </g>
+
+    <!-- Common Cathode Bus -->
+    <line x1="510" y1="78" x2="510" y2="214" stroke="#0f1f3d" stroke-width="5"/>
+    <circle cx="510" cy="78" r="5" fill="#0f1f3d"/><circle cx="510" cy="146" r="5" fill="#0f1f3d"/><circle cx="510" cy="214" r="5" fill="#0f1f3d"/>
+  </g>
+
+  <!-- Wires from ESP32 -->
+  <!-- GPIO 34 (x=52, y=300) -> Sensor AO (x=635, y=303) -->
+  <path d="M 52 300 H 24 V 116 H 635 V 303" fill="none" stroke="#0891b2" stroke-width="4.5" stroke-linejoin="round"/>
+  <!-- 3V3 (x=412, y=630) -> Sensor VCC (x=572, y=303) -->
+  <path d="M 412 630 H 460 V 350 H 572 V 303" fill="none" stroke="#dc2626" stroke-width="4.5" stroke-linejoin="round"/>
+  <!-- Sensor GND (x=698, y=303) -> Common GND bus -->
+  <path d="M 698 303 V 350 H 1110 V 600 H 1030" fill="none" stroke="#0f1f3d" stroke-width="4.5" stroke-linejoin="round"/>
+  <!-- ESP32 GND (x=412, y=600) -> Common GND bus -->
+  <path d="M 412 600 H 480 V 720 H 1110 V 600" fill="none" stroke="#0f1f3d" stroke-width="4.5" stroke-linejoin="round"/>
+
+  <!-- GPIO 25 -> Red LED -->
+  <path d="M 52 420 H 32 V 468 H 560" fill="none" stroke="#dc2626" stroke-width="4.5" stroke-linejoin="round"/>
+  <!-- GPIO 26 -> Yellow LED -->
+  <path d="M 52 450 H 22 V 536 H 560" fill="none" stroke="#ca8a04" stroke-width="4.5" stroke-linejoin="round"/>
+  <!-- GPIO 27 -> Green LED -->
+  <path d="M 52 480 H 12 V 604 H 560" fill="none" stroke="#16a34a" stroke-width="4.5" stroke-linejoin="round"/>
+
+  <!-- Wire Key -->
+  <g transform="translate(44, 795)" font-family="system-ui,sans-serif" font-size="16" fill="#334155">
+    <text x="0" y="6" font-weight="800" fill="#0f1f3d">Wire Key:</text>
+    <line x1="95" y1="0" x2="128" y2="0" stroke="#dc2626" stroke-width="4.5"/><text x="136" y="6">3V3 / Red LED (GPIO 25)</text>
+    <line x1="345" y1="0" x2="378" y2="0" stroke="#ca8a04" stroke-width="4.5"/><text x="386" y="6">Yellow LED (GPIO 26)</text>
+    <line x1="575" y1="0" x2="608" y2="0" stroke="#16a34a" stroke-width="4.5"/><text x="616" y="6">Green LED (GPIO 27)</text>
+    <line x1="805" y1="0" x2="838" y2="0" stroke="#0891b2" stroke-width="4.5"/><text x="846" y="6">AO (GPIO 34)</text>
+    <line x1="975" y1="0" x2="1008" y2="0" stroke="#0f1f3d" stroke-width="4.5"/><text x="1016" y="6">GND</text>
+  </g>
+</svg>

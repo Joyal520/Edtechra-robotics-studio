@@ -1,0 +1,1210 @@
+// EdTechra Electronics Academy — Verified Projects Data (Part 2: Sensors, Automation, Robotics)
+// Every pin assignment matches assets/diagrams/manifest.csv 100%.
+
+window.PROJECTS_DATA = window.PROJECTS_DATA || {};
+
+Object.assign(window.PROJECTS_DATA, {
+  // =========================================================================
+  // SENSOR PROJECTS (ESP32)
+  // =========================================================================
+  "light-detector": {
+    id: "light-detector",
+    name: "Light Detector",
+    cat: "Sensor",
+    diff: "Medium",
+    time: "30 min",
+    img: "ldr-bright-light",
+    diagramSlug: "light-detector",
+    esp32: true,
+    explain: "An LDR (Light-Dependent Resistor) changes resistance with brightness. Paired with a 10 kΩ resistor, it creates a voltage divider that ESP32 GPIO 34 can read as a number from 0 to 4095.",
+    objective: "Build an LDR light sensor on GPIO 34 with a status LED on GPIO 23 and watch live light readings.",
+    safetyDiagrams: ["safety-led-polarity"],
+    safetyWarning: "Power the LDR voltage divider from 3V3 (never 5 V/VIN), because ESP32 analog pins tolerate 3.3 V maximum.",
+    components: [
+      { img: "esp32-devkit-v1", name: "ESP32 DevKit V1", qty: 1, purpose: "Reads analog brightness on input-only GPIO 34." },
+      { img: "ldr-sensor", name: "LDR (Photoresistor)", qty: 1, purpose: "Changes resistance based on room light." },
+      { img: "resistor-colour-bands", name: "10 kΩ Resistor", qty: 1, purpose: "Forms a voltage divider with the LDR." },
+      { img: "led-colours", name: "Red LED + 220 Ω Resistor", qty: 1, purpose: "Lights up when brightness crosses the threshold." },
+      { img: "breadboard", name: "Breadboard & Jumper Wires", qty: 1, purpose: "Holds the divider and LED." }
+    ],
+    pins: [
+      ["LDR Leg 1", "ESP32 3V3"],
+      ["LDR Leg 2 + 10 kΩ Leg 1 (Junction)", "GPIO 34 (Input-Only ADC)"],
+      ["10 kΩ Leg 2", "ESP32 GND"],
+      ["Red LED + 220 Ω", "GPIO 23"],
+      ["Red LED Cathode (−)", "ESP32 GND"]
+    ],
+    steps: [
+      ["Place the LDR on the breadboard.", "LDR has no polarity — either leg can go on either side.", "ldr-sensor"],
+      ["Wire one LDR leg to 3V3 and the other leg to a 10 kΩ resistor.", "Connect the other end of the 10 kΩ resistor to GND.", "wiring-light-detector"],
+      ["Connect the LDR + 10 kΩ junction to GPIO 34.", "GPIO 34 is an input-only ADC pin ideal for analog sensors.", "ref-esp32-pinout-master"],
+      ["Wire the Red LED + 220 Ω resistor to GPIO 23 and cathode (−) to GND.", "Check every connection against the schematic.", "schematic-light-detector"]
+    ],
+    code: `// Light Detector — LDR Divider on GPIO 34, LED on GPIO 23
+const int LDR_PIN   = 34;  // Input-only ADC pin (0..4095)
+const int LED_PIN   = 23;
+const int THRESHOLD = 2000; // Higher value = brighter light
+
+void setup() {
+  Serial.begin(115200);
+  pinMode(LED_PIN, OUTPUT);
+}
+
+void loop() {
+  int lightVal = analogRead(LDR_PIN);
+  Serial.print("Light reading: ");
+  Serial.println(lightVal);
+
+  // LED turns ON in bright light
+  digitalWrite(LED_PIN, lightVal > THRESHOLD ? HIGH : LOW);
+  delay(200);
+}`,
+    codeNotes: [
+      "`analogRead(LDR_PIN)` returns a number between 0 (dark) and 4095 (very bright).",
+      "Open Arduino Serial Monitor at 115200 baud to see live numbers as you shade or shine a torch on the LDR."
+    ],
+    resultImg: "ldr-bright-light",
+    resultText: "Shine a flashlight on the LDR and watch the Serial Monitor numbers jump while the LED turns ON!",
+    trouble: [
+      ["Readings stuck at 0 or 4095", "Check that the 10 kΩ resistor goes to GND and the LDR goes to 3V3, with GPIO 34 at the middle junction."],
+      ["Threshold doesn't trigger", "Watch your room's bright vs dark values in Serial Monitor and set `THRESHOLD` halfway between them."]
+    ],
+    challenge: "Print 'BRIGHT' or 'DARK' in the Serial Monitor whenever the state changes."
+  },
+
+  "automatic-night-light": {
+    id: "automatic-night-light",
+    name: "Automatic Night Light",
+    cat: "Sensor",
+    diff: "Medium",
+    time: "30 min",
+    img: "automatic-night-light",
+    diagramSlug: "automatic-night-light",
+    esp32: true,
+    explain: "By flipping the comparison (`light < THRESHOLD`), your light detector becomes an automatic night light that turns ON whenever the room gets dark!",
+    objective: "Use the LDR divider on GPIO 34 to automatically switch ON the LED on GPIO 23 in darkness.",
+    safetyDiagrams: ["safety-led-polarity"],
+    safetyWarning: "Power the LDR divider from 3V3 only. Always keep the 220 Ω resistor in series with the LED.",
+    components: [
+      { img: "esp32-devkit-v1", name: "ESP32 DevKit V1", qty: 1, purpose: "Decides when it is dark enough to turn on the light." },
+      { img: "ldr-sensor", name: "LDR + 10 kΩ Resistor", qty: 1, purpose: "Senses room darkness." },
+      { img: "led-colours", name: "Red/White LED + 220 Ω Resistor", qty: 1, purpose: "Automatically glows when dark." },
+      { img: "breadboard", name: "Breadboard & Jumper Wires", qty: 1, purpose: "Connects sensor and light." }
+    ],
+    pins: [
+      ["LDR", "3V3 → GPIO 34"],
+      ["10 kΩ Resistor", "GPIO 34 → GND"],
+      ["LED + 220 Ω", "GPIO 23"],
+      ["LED Cathode (−)", "GND"]
+    ],
+    steps: [
+      ["Wire the LDR between 3V3 and GPIO 34, and 10 kΩ between GPIO 34 and GND.", "Same clean voltage divider as Light Detector.", "wiring-automatic-night-light"],
+      ["Wire the LED + 220 Ω resistor to GPIO 23 and cathode (−) to GND.", "Verify with the schematic before plugging in USB.", "schematic-automatic-night-light"]
+    ],
+    code: `// Automatic Night Light — LDR on GPIO 34, LED on GPIO 23
+const int LDR_PIN   = 34;
+const int LED_PIN   = 23;
+const int THRESHOLD = 1500; // Lower = darker
+
+void setup() {
+  Serial.begin(115200);
+  pinMode(LED_PIN, OUTPUT);
+}
+
+void loop() {
+  int light = analogRead(LDR_PIN);
+  Serial.println(light);
+
+  if (light < THRESHOLD) {
+    digitalWrite(LED_PIN, HIGH); // Dark -> Night light ON
+  } else {
+    digitalWrite(LED_PIN, LOW);  // Bright -> Night light OFF
+  }
+  delay(200);
+}`,
+    codeNotes: [
+      "`light < THRESHOLD` turns the LED ON when darkness falls.",
+      "Adjust `THRESHOLD` using your room's readings in the Serial Monitor."
+    ],
+    resultImg: "ldr-darkness",
+    resultText: "Cup your hand over the LDR to block the light — the night-light LED turns ON automatically!",
+    trouble: [
+      ["LED flickers on and off at dusk", "Add hysteresis: turn ON below 1400 and turn OFF only above 1700."]
+    ],
+    challenge: "Add hysteresis (`ON < 1400`, `OFF > 1700`) so the night light never flickers in dim lighting."
+  },
+
+  "temperature-monitor": {
+    id: "temperature-monitor",
+    name: "Temperature Monitor",
+    cat: "Sensor",
+    diff: "Medium",
+    time: "40 min",
+    img: "digital-temperature-monitor",
+    diagramSlug: "temperature-monitor",
+    esp32: true,
+    explain: "The DHT11 measures both temperature (°C) and humidity (%) digitally, and the ESP32 displays live readings on a crisp 0.96\" I2C OLED screen.",
+    objective: "Wire a DHT11 sensor (GPIO 32) and an I2C OLED display (SDA 21, SCL 22) to build a digital weather monitor.",
+    safetyDiagrams: ["safety-battery-safety"],
+    safetyWarning: "Power both the DHT11 and the 0.96\" OLED from 3V3 (not VIN). Install 'DHT sensor library' and 'Adafruit SSD1306' in Arduino IDE Library Manager.",
+    components: [
+      { img: "esp32-devkit-v1", name: "ESP32 DevKit V1", qty: 1, purpose: "Reads DHT11 and drives the OLED screen over I2C." },
+      { img: "dht11-sensor", name: "DHT11 Sensor Module", qty: 1, purpose: "Measures temperature and relative humidity." },
+      { img: "digital-temperature-monitor", name: "0.96\" I2C OLED Display", qty: 1, purpose: "Shows live temperature and humidity." },
+      { img: "breadboard", name: "Breadboard & Jumper Wires", qty: 1, purpose: "Connects sensor and display." }
+    ],
+    pins: [
+      ["DHT11 VCC", "ESP32 3V3"],
+      ["DHT11 DATA", "GPIO 32"],
+      ["DHT11 GND", "ESP32 GND"],
+      ["OLED VCC", "ESP32 3V3"],
+      ["OLED GND", "ESP32 GND"],
+      ["OLED SDA", "GPIO 21 (I2C SDA)"],
+      ["OLED SCL", "GPIO 22 (I2C SCL)"]
+    ],
+    steps: [
+      ["Connect 3V3 and GND to the breadboard power rails.", "Both the DHT11 and OLED run cleanly on 3.3 V.", "ref-breadboard-layout"],
+      ["Wire the DHT11 sensor.", "VCC → 3V3, GND → GND, DATA → GPIO 32.", "dht11-sensor"],
+      ["Wire the 0.96\" OLED display.", "VCC → 3V3, GND → GND, SDA → GPIO 21, SCL → GPIO 22.", "wiring-temperature-monitor"],
+      ["Verify every pin against the schematic.", "Make sure SDA (21) and SCL (22) are not swapped.", "schematic-temperature-monitor"]
+    ],
+    code: `// Temperature & Humidity Monitor — DHT11 (GPIO 32) + OLED (SDA 21, SCL 22)
+// Install in Arduino IDE Library Manager: "DHT sensor library" & "Adafruit SSD1306"
+#include <Wire.h>
+#include <Adafruit_GFX.h>
+#include <Adafruit_SSD1306.h>
+#include <DHT.h>
+
+#define DHT_PIN  32
+#define DHT_TYPE DHT11
+DHT dht(DHT_PIN, DHT_TYPE);
+Adafruit_SSD1306 display(128, 64, &Wire, -1);
+
+void setup() {
+  Serial.begin(115200);
+  dht.begin();
+  Wire.begin(21, 22); // SDA = 21, SCL = 22
+  if (!display.begin(SSD1306_SWITCHCAPVCC, 0x3C)) {
+    Serial.println("OLED not found! Check SDA=21, SCL=22");
+  }
+  display.clearDisplay();
+  display.setTextColor(SSD1306_WHITE);
+}
+
+void loop() {
+  float h = dht.readHumidity();
+  float t = dht.readTemperature();
+
+  if (isnan(h) || isnan(t)) {
+    Serial.println("DHT11 read failed — check GPIO 32 wiring");
+    delay(2000);
+    return;
+  }
+
+  Serial.printf("Temp: %.1f C | Humidity: %.1f %%\\n", t, h);
+  display.clearDisplay();
+  display.setTextSize(1); display.setCursor(0, 0);
+  display.println("EDTECHRA WEATHER");
+  display.setTextSize(2); display.setCursor(0, 18);
+  display.print(t, 1); display.println(" C");
+  display.setCursor(0, 42);
+  display.print(h, 0); display.println(" % RH");
+  display.display();
+  delay(2000);
+}`,
+    codeNotes: [
+      "`Wire.begin(21, 22)` starts I2C communication on ESP32's default SDA (21) and SCL (22) pins.",
+      "DHT11 updates about once every 2 seconds, so `delay(2000)` prevents read errors."
+    ],
+    resultImg: "digital-temperature-monitor",
+    resultText: "Your OLED screen displays live room temperature in °C and humidity in % — breathe gently near the sensor to see humidity rise!",
+    trouble: [
+      ["OLED stays blank", "Check SDA→21 and SCL→22, and confirm 3V3/GND. Some OLEDs use address `0x3D` instead of `0x3C`."],
+      ["DHT11 prints 'read failed'", "Confirm DATA is on GPIO 32 and you selected a 3-pin DHT11 module (bare 4-pin DHT11s need a 10 kΩ pull-up resistor between DATA and 3V3)."]
+    ],
+    challenge: "Add a comfort message on the OLED: show 'HOT!' if temperature exceeds 30 °C."
+  },
+
+  "soil-moisture-detector": {
+    id: "soil-moisture-detector",
+    name: "Soil Moisture Detector",
+    cat: "Sensor",
+    diff: "Medium",
+    time: "30 min",
+    img: "soil-moisture-monitor",
+    diagramSlug: "soil-moisture-detector",
+    esp32: true,
+    explain: "Wet soil conducts electricity much better than dry soil. The ESP32 reads the sensor's analog output (AO) on GPIO 35 and lights a warning LED when a plant needs water!",
+    objective: "Wire a soil moisture sensor (AO on GPIO 35) and a status LED (GPIO 23) to detect dry soil.",
+    safetyDiagrams: ["safety-led-polarity"],
+    safetyWarning: "Power the soil sensor from 3V3 so AO stays safely within 0–3.3 V. Keep the top electronics board dry — only insert the fork probe into soil.",
+    components: [
+      { img: "esp32-devkit-v1", name: "ESP32 DevKit V1", qty: 1, purpose: "Reads soil moisture analog signal on GPIO 35." },
+      { img: "soil-moisture-sensor", name: "Soil Moisture Sensor", qty: 1, purpose: "Measures how wet or dry the soil is." },
+      { img: "led-colours", name: "Red LED + 220 Ω Resistor", qty: 1, purpose: "Turns ON when the soil is too dry." },
+      { img: "breadboard", name: "Breadboard & Jumper Wires", qty: 1, purpose: "Connects sensor and status LED." }
+    ],
+    pins: [
+      ["Soil Sensor VCC", "ESP32 3V3"],
+      ["Soil Sensor GND", "ESP32 GND"],
+      ["Soil Sensor AO", "GPIO 35 (Input-Only ADC)"],
+      ["Status LED + 220 Ω", "GPIO 23"],
+      ["Status LED Cathode (−)", "ESP32 GND"]
+    ],
+    steps: [
+      ["Place the Soil Moisture Sensor probe and module.", "Keep the top electronics board dry — only the fork tips go into soil.", "soil-moisture-sensor"],
+      ["Connect Soil Sensor power: VCC → 3V3 and GND → GND.", "Always power from 3V3 so the signal stays safe for ESP32.", "ref-esp32-pinout-master"],
+      ["Connect Soil Sensor AO to GPIO 35.", "GPIO 35 is an input-only analog pin.", "wiring-soil-moisture-detector"],
+      ["Wire the Red Status LED + 220 Ω resistor to GPIO 23 and cathode (−) to GND.", "Verify the full circuit against the schematic.", "schematic-soil-moisture-detector"]
+    ],
+    code: `// Soil Moisture Detector — Soil AO on GPIO 35, Status LED on GPIO 23
+const int SOIL_PIN      = 35;   // Input-only ADC pin
+const int LED_PIN       = 23;
+const int DRY_THRESHOLD = 2600; // Higher value = drier soil (calibrate in Serial Monitor)
+
+void setup() {
+  Serial.begin(115200);
+  pinMode(LED_PIN, OUTPUT);
+}
+
+void loop() {
+  int moisture = analogRead(SOIL_PIN);
+  Serial.print("Soil reading: ");
+  Serial.print(moisture);
+
+  if (moisture > DRY_THRESHOLD) {
+    Serial.println(" -> DRY! Water the plant.");
+    digitalWrite(LED_PIN, HIGH);
+  } else {
+    Serial.println(" -> MOIST (OK)");
+    digitalWrite(LED_PIN, LOW);
+  }
+  delay(500);
+}`,
+    codeNotes: [
+      "Most resistive/capacitive soil sensors give a HIGHER analog number in dry air and a LOWER number in wet soil.",
+      "Check Serial Monitor at 115200 baud in dry soil vs wet soil, then set `DRY_THRESHOLD` right between them."
+    ],
+    resultImg: "soil-wet",
+    resultText: "In dry soil or air, the warning LED lights up. Insert the probe into damp soil and the LED turns OFF!",
+    trouble: [
+      ["LED works backwards", "Some sensor modules output low for dry and high for wet — check Serial Monitor values and flip `>` to `<` if needed."]
+    ],
+    challenge: "Add a Green LED on GPIO 25 (with 220 Ω resistor) that stays ON when soil is nicely moist."
+  },
+
+  "water-level-monitor": {
+    id: "water-level-monitor",
+    name: "Water Level Monitor",
+    cat: "Sensor",
+    diff: "Hard",
+    time: "45 min",
+    img: "water-tank-level-monitor",
+    diagramSlug: "water-level-monitor",
+    esp32: true,
+    explain: "A water level sensor outputs a higher analog voltage as water rises up its parallel copper traces. Three colour-coded LEDs show Low (Red), Medium (Yellow), and Full (Green).",
+    objective: "Connect a water level sensor (GPIO 33) and 3 indicator LEDs (GPIO 25, 26, 27) to display tank level.",
+    safetyDiagrams: ["safety-led-polarity", "safety-resistor-colour-code-220"],
+    safetyWarning: "Power the water sensor from 3V3. Never submerge the wire connector pins at the top of the sensor board.",
+    components: [
+      { img: "esp32-devkit-v1", name: "ESP32 DevKit V1", qty: 1, purpose: "Reads water height on GPIO 33 and drives 3 level LEDs." },
+      { img: "water-level-sensor", name: "Water Level Sensor", qty: 1, purpose: "Senses how deep the probe sits in water." },
+      { img: "led-colours", name: "Red, Yellow, Green LEDs", qty: 3, purpose: "Show Low, Medium, and Full tank levels." },
+      { img: "resistor-colour-bands", name: "220 Ω Resistors", qty: 3, purpose: "One resistor per LED." },
+      { img: "breadboard", name: "Breadboard & Jumper Wires", qty: 1, purpose: "Connects sensor and LED bar." }
+    ],
+    pins: [
+      ["Water Sensor VCC (+)", "ESP32 3V3"],
+      ["Water Sensor GND (−)", "ESP32 GND"],
+      ["Water Sensor AO (S)", "GPIO 33"],
+      ["Red LED (Low) + 220 Ω", "GPIO 25"],
+      ["Yellow LED (Medium) + 220 Ω", "GPIO 26"],
+      ["Green LED (Full) + 220 Ω", "GPIO 27"],
+      ["All 3 LED Cathodes (−)", "ESP32 GND"]
+    ],
+    steps: [
+      ["Place the Red, Yellow, and Green LEDs with 220 Ω resistors.", "Connect Red → GPIO 25, Yellow → GPIO 26, Green → GPIO 27, and all cathodes (−) → GND.", "three-led-breadboard-circuit"],
+      ["Connect Water Sensor power: VCC → 3V3 and GND → GND.", "Keep the top connector pins dry.", "water-level-sensor"],
+      ["Connect Water Sensor Signal (AO) to GPIO 33.", "Check the complete layout in the wiring diagram.", "wiring-water-level-monitor"],
+      ["Verify the completed circuit.", "Double-check all 3 resistors and GND before plugging in USB.", "schematic-water-level-monitor"]
+    ],
+    code: `// Water Level Monitor — Sensor GPIO 33, LEDs GPIO 25 (Red), 26 (Yellow), 27 (Green)
+const int WATER_PIN = 33;
+const int RED_PIN   = 25;
+const int YEL_PIN   = 26;
+const int GRN_PIN   = 27;
+
+void setup() {
+  Serial.begin(115200);
+  pinMode(RED_PIN, OUTPUT);
+  pinMode(YEL_PIN, OUTPUT);
+  pinMode(GRN_PIN, OUTPUT);
+}
+
+void loop() {
+  int level = analogRead(WATER_PIN);
+  Serial.print("Water level: ");
+  Serial.println(level);
+
+  digitalWrite(RED_PIN, level < 900 ? HIGH : LOW);                  // Low
+  digitalWrite(YEL_PIN, (level >= 900 && level < 1800) ? HIGH : LOW); // Medium
+  digitalWrite(GRN_PIN, level >= 1800 ? HIGH : LOW);                 // Full
+  delay(300);
+}`,
+    codeNotes: [
+      "Only one of the 3 LEDs lights up at a time depending on the water level band.",
+      "Dip only the striped copper area into a cup of water and watch Serial Monitor at 115200 to fine-tune 900 and 1800."
+    ],
+    resultImg: "water-tank-level-monitor",
+    resultText: "Slowly dip the sensor into a cup of water: Red = Low, Yellow = Medium, Green = Full!",
+    trouble: [
+      ["Always reads 0", "Check VCC is on 3V3 and signal (S/AO) is on GPIO 33."],
+      ["Readings stay high after removing from water", "Gently wipe water droplets off the copper traces with a dry tissue."]
+    ],
+    challenge: "Change the logic to a 'bar graph' where Medium lights Red+Yellow and Full lights all three LEDs!"
+  },
+
+  "soil-moisture-traffic-lights": {
+    id: "soil-moisture-traffic-lights",
+    name: "Soil Moisture Traffic Light System",
+    subtitle: "Understand Soil Moisture Through Red, Yellow and Green Lights.",
+    cat: "Sensor",
+    diff: "Medium",
+    time: "45 min",
+    img: "soil-traffic-completed",
+    diagramSlug: "soil-moisture-traffic-lights",
+    soilTrafficFlow: true,
+    esp32: true,
+    explain: "Build a smart soil monitoring system! A capacitive soil moisture sensor reads moisture on GPIO 34 (analogue output AO) and automatically lights Red (Dry Soil), Yellow (Average Moisture), or Green (Good Moisture).",
+    objective: "Read analogue soil moisture on GPIO 34 and control Red (GPIO 25), Yellow (GPIO 26), and Green (GPIO 27) traffic light LEDs.",
+    safetyDiagrams: ["safety-led-polarity"],
+    safetyWarning: "Power the soil sensor from 3.3V (3V3) — NEVER 5V — so the analogue output (AO) stays safe for ESP32 GPIO 34. Give each LED its own 220 Ω resistor.",
+    components: [
+      { img: "esp32-devkit-v1", name: "ESP32 DevKit V1", qty: 1, purpose: "Reads analogue soil values on GPIO 34 and controls the 3 LEDs." },
+      { img: "soil-moisture-sensor", name: "Capacitive Soil Moisture Sensor", qty: 1, purpose: "Outputs analogue moisture voltage on AO (safe at 3.3 V)." },
+      { img: "led-colours", name: "Red, Yellow & Green LEDs", qty: 3, purpose: "Red = Dry, Yellow = Average, Green = Good moisture." },
+      { img: "resistor-colour-bands", name: "220 Ω Resistors", qty: 3, purpose: "One current-limiting resistor per LED." },
+      { img: "breadboard", name: "Breadboard & Jumper Wires", qty: 1, purpose: "Builds the circuit cleanly." },
+      { img: "esp32-laptop-usb", name: "Micro-USB Data Cable", qty: 1, purpose: "Uploads code and streams live readings to Serial Monitor / USB Monitor." }
+    ],
+    pins: [
+      ["Soil Sensor VCC", "ESP32 3.3V (3V3)"],
+      ["Soil Sensor GND", "ESP32 GND"],
+      ["Soil Sensor AO (Analogue)", "ESP32 GPIO 34 (ADC Input)"],
+      ["Red LED (+ 220 Ω resistor)", "ESP32 GPIO 25"],
+      ["Yellow LED (+ 220 Ω resistor)", "ESP32 GPIO 26"],
+      ["Green LED (+ 220 Ω resistor)", "ESP32 GPIO 27"],
+      ["All 3 LED Cathodes (−)", "ESP32 GND"]
+    ],
+    steps: [
+      ["Connect Soil Sensor power: VCC → 3.3V (3V3) and GND → GND.", "Using 3.3V keeps the sensor's analogue signal safe for ESP32 GPIO 34.", "soil-traffic-breadboard"],
+      ["Connect Soil Sensor AO (Analogue Output) → GPIO 34.", "Use AO (not DO) so the ESP32 can measure gradual moisture levels from 0 to 4095.", "soil-traffic-circuit"],
+      ["Place Red, Yellow, and Green LEDs with 220 Ω resistors.", "Connect Red → GPIO 25, Yellow → GPIO 26, Green → GPIO 27, and all three short legs (−) → GND.", "soil-traffic-breadboard"]
+    ],
+    codeFilename: "soil_moisture_traffic_lights",
+    code: `// Soil Moisture Traffic Light System
+// Soil Sensor AO -> GPIO 34 (3.3V power) | LEDs: Red=25, Yellow=26, Green=27
+
+const int SOIL_PIN   = 34; // Analogue input-only ADC pin
+const int RED_LED    = 25; // Dry soil
+const int YELLOW_LED = 26; // Average moisture
+const int GREEN_LED  = 27; // Good moisture
+
+// --- CALIBRATION SETTINGS ---
+// 1. Open Serial Monitor at 115200 baud.
+// 2. Record the raw value in DRY air/soil and in MOIST soil.
+// 3. For most capacitive sensors, HIGHER raw values = DRIER soil (HIGHER_IS_DRIER = true).
+//    If your sensor gives HIGHER values in wet soil, set HIGHER_IS_DRIER = false.
+const bool HIGHER_IS_DRIER = true;
+const int DRY_THRESHOLD    = 2800; // Drier than this -> RED
+const int WET_THRESHOLD    = 1800; // Wetter than this -> GREEN
+
+void setTrafficLight(bool r, bool y, bool g) {
+  digitalWrite(RED_LED,    r ? HIGH : LOW);
+  digitalWrite(YELLOW_LED, y ? HIGH : LOW);
+  digitalWrite(GREEN_LED,  g ? HIGH : LOW);
+}
+
+void setup() {
+  Serial.begin(115200);
+  pinMode(RED_LED, OUTPUT);
+  pinMode(YELLOW_LED, OUTPUT);
+  pinMode(GREEN_LED, OUTPUT);
+  setTrafficLight(false, false, false);
+}
+
+void loop() {
+  int raw = analogRead(SOIL_PIN);
+  const char* state;
+
+  bool isDry  = HIGHER_IS_DRIER ? (raw >= DRY_THRESHOLD) : (raw <= DRY_THRESHOLD);
+  bool isGood = HIGHER_IS_DRIER ? (raw <= WET_THRESHOLD) : (raw >= WET_THRESHOLD);
+
+  if (isDry) {
+    state = "DRY SOIL";
+    setTrafficLight(true, false, false);   // RED ON
+  } else if (isGood) {
+    state = "GOOD MOISTURE";
+    setTrafficLight(false, false, true);   // GREEN ON
+  } else {
+    state = "AVERAGE MOISTURE";
+    setTrafficLight(false, true, false);   // YELLOW ON
+  }
+
+  Serial.print("SOIL:");
+  Serial.print(raw);
+  Serial.print(",");
+  Serial.println(state);
+  delay(500);
+}`,
+    codeNotes: [
+      "`SOIL_PIN = 34` reads the sensor's analogue voltage (`AO`, 0–4095) — never `DO`.",
+      "`HIGHER_IS_DRIER` lets you adapt the sketch to either capacitive sensors (higher = drier) or resistive sensors (higher = wetter).",
+      "Always calibrate `DRY_THRESHOLD` and `WET_THRESHOLD` using Serial Monitor at `115200` baud for your specific soil and sensor."
+    ],
+    resultImg: "soil-traffic-completed",
+    resultText: "Red glows in dry soil, Yellow glows in damp average soil, and Green glows in well-watered moist soil!",
+    trouble: [
+      ["Only one LED ever stays on", "Open Serial Monitor at 115200 baud, note your dry vs wet readings, and update `DRY_THRESHOLD` and `WET_THRESHOLD`."],
+      ["Red and Green appear reversed", "Flip `HIGHER_IS_DRIER` from `true` to `false` (or vice versa) to match your sensor's direction."],
+      ["One LED never lights up", "Check that LED's polarity (long leg + to 220 Ω resistor, short leg − to GND) and GPIO pin (25/26/27)."]
+    ],
+    challenge: "Calibrate the thresholds for your real plant pot, then add a gentle blink to the Red LED when soil becomes critically dry!"
+  },
+
+  // =========================================================================
+  // SMART AUTOMATION PROJECTS (ESP32 + LOW-VOLTAGE RELAYS)
+  // =========================================================================
+  "automatic-plant-watering": {
+    id: "automatic-plant-watering",
+    name: "Automatic Plant Watering",
+    cat: "Automation",
+    diff: "Hard",
+    time: "60 min",
+    img: "automatic-plant-watering",
+    diagramSlug: "automatic-plant-watering",
+    esp32: true,
+    explain: "A complete closed-loop smart system: the soil sensor measures dryness (GPIO 35), the ESP32 decides, and a 5 V relay (GPIO 26) safely switches a 5 V–6 V DC mini water pump powered by its own battery pack!",
+    objective: "Build a safe, low-voltage automatic plant watering system with separate pump power, a flyback diode, and common GND.",
+    safetyDiagrams: ["safety-relay-low-voltage-load", "safety-battery-safety"],
+    safetyWarning: "CRITICAL SAFETY: NEVER power a water pump directly from an ESP32 GPIO pin, and NEVER connect mains electricity (110 V / 230 V) to the relay. Use ONLY a 5 V–6 V DC pump on its own 5 V–6 V battery pack through Relay COM/NO with a flyback diode (1N4007) across the pump terminals.",
+    components: [
+      { img: "esp32-devkit-v1", name: "ESP32 DevKit V1", qty: 1, purpose: "Reads soil moisture and controls the relay." },
+      { img: "soil-moisture-sensor", name: "Soil Moisture Sensor", qty: 1, purpose: "Detects when soil is dry (AO → GPIO 35)." },
+      { img: "relay-module", name: "5 V Relay Module", qty: 1, purpose: "Safely switches the separate pump battery circuit (IN → GPIO 26)." },
+      { img: "water-pump", name: "5 V–6 V DC Mini Water Pump", qty: 1, purpose: "Pumps water when the relay closes COM to NO." },
+      { img: "battery-holder-aa", name: "5 V–6 V Battery Pack (4×AA)", qty: 1, purpose: "Dedicated power supply for the pump ONLY." },
+      { img: "breadboard", name: "1N4007 Flyback Diode & Wires", qty: 1, purpose: "Protects the relay contacts from motor voltage spikes." }
+    ],
+    pins: [
+      ["Soil Sensor", "VCC → 3V3, AO → GPIO 35, GND → GND"],
+      ["5 V Relay Control Side", "VCC → VIN (5 V), IN → GPIO 26, GND → GND"],
+      ["Pump Power Loop (Low-Voltage DC Only)", "5–6 V Battery (+) → Relay COM; Relay NO → Pump (+)"],
+      ["Pump Return & Common Ground", "Pump (−) → 5–6 V Battery (−) → Shared Breadboard GND"],
+      ["Flyback Diode (1N4007)", "Across Pump terminals (silver stripe toward Pump +)"]
+    ],
+    steps: [
+      ["Review the Low-Voltage Relay Safety Guide first.", "Understand how the relay separates ESP32 logic from the 5–6 V pump battery.", "safety-relay-low-voltage-load"],
+      ["Wire the Soil Moisture Sensor.", "VCC → 3V3, GND → GND, AO → GPIO 35.", "soil-moisture-sensor"],
+      ["Wire the 5 V Relay control pins.", "VCC → ESP32 VIN (5 V), GND → GND, IN → GPIO 26.", "relay-module"],
+      ["Wire the separate 5 V–6 V DC Pump loop through COM & NO.", "Battery (+) → Relay COM; Relay NO → Pump (+); Pump (−) → Battery (−) & Common GND. Place the flyback diode across the pump (stripe to +).", "wiring-automatic-plant-watering"],
+      ["Verify every wire against the schematic BEFORE inserting batteries.", "Confirm zero mains connections and a solid common GND.", "schematic-automatic-plant-watering"]
+    ],
+    code: `// Automatic Plant Watering — Soil AO GPIO 35, Relay IN GPIO 26
+// LOW-VOLTAGE DC ONLY (5V-6V pump on separate battery pack via Relay COM/NO)
+const int SOIL_PIN      = 35;
+const int RELAY_PIN     = 26;
+const int DRY_THRESHOLD = 2600; // Calibrate for your soil sensor
+
+// Most 5V relay modules are ACTIVE-LOW (LOW = Relay ON).
+// Change RELAY_ON to HIGH if your module is active-high.
+const int RELAY_ON  = LOW;
+const int RELAY_OFF = HIGH;
+
+void setup() {
+  Serial.begin(115200);
+  pinMode(RELAY_PIN, OUTPUT);
+  digitalWrite(RELAY_PIN, RELAY_OFF); // Start with pump OFF
+}
+
+void loop() {
+  int moisture = analogRead(SOIL_PIN);
+  Serial.print("Soil reading: ");
+  Serial.println(moisture);
+
+  if (moisture > DRY_THRESHOLD) {
+    Serial.println("Soil is DRY -> Pumping water for 3 seconds...");
+    digitalWrite(RELAY_PIN, RELAY_ON);
+    delay(3000);
+    digitalWrite(RELAY_PIN, RELAY_OFF);
+    delay(5000); // Wait for water to soak in before reading again
+  } else {
+    digitalWrite(RELAY_PIN, RELAY_OFF);
+    delay(1000);
+  }
+}`,
+    codeNotes: [
+      "The pump runs in short 3-second pulses followed by a 5-second soak delay so it never over-waters the plant.",
+      "Always initialize `digitalWrite(RELAY_PIN, RELAY_OFF)` in `setup()` so the pump stays off on boot."
+    ],
+    resultImg: "automatic-plant-watering",
+    resultText: "When the sensor detects dry soil, the relay clicks ON, pumping water for 3 seconds, then waits for the soil to absorb it!",
+    trouble: [
+      ["Relay clicks, but pump does not spin", "Check the separate 5–6 V battery pack, Relay COM/NO screw terminals, and pump wires."],
+      ["Pump turns ON when soil is wet", "Your relay module may be Active-HIGH — swap `RELAY_ON` and `RELAY_OFF`."],
+      ["ESP32 resets when pump starts", "Verify the pump uses its OWN 5–6 V battery pack (never ESP32 3V3 or VIN) and that the flyback diode is fitted."]
+    ],
+    challenge: "Add a daily safety limit so the pump can never run more than 5 times in a row if the water tank is empty."
+  },
+
+  "smart-irrigation": {
+    id: "smart-irrigation",
+    name: "Smart Irrigation",
+    cat: "Automation",
+    diff: "Hard",
+    time: "90 min",
+    img: "smart-irrigation",
+    diagramSlug: "smart-irrigation",
+    esp32: true,
+    explain: "Smart Irrigation upgrades plant watering with dual hysteresis thresholds (DRY_START and WET_STOP) and multi-sample averaging for smooth, reliable garden control.",
+    objective: "Build a hysteresis-controlled low-voltage irrigation controller using GPIO 35 (soil) and GPIO 26 (relay).",
+    safetyDiagrams: ["safety-relay-low-voltage-load", "safety-battery-safety"],
+    safetyWarning: "LOW-VOLTAGE DC ONLY (5 V–6 V DC pump on its own battery pack via Relay COM/NO + flyback diode). Never power pumps from ESP32 pins and never use mains voltage.",
+    components: [
+      { img: "esp32-devkit-v1", name: "ESP32 DevKit V1", qty: 1, purpose: "Averages soil readings and applies hysteresis control." },
+      { img: "soil-moisture-sensor", name: "Soil Moisture Sensor", qty: 1, purpose: "Measures soil moisture (AO → GPIO 35)." },
+      { img: "relay-module", name: "5 V Relay Module", qty: 1, purpose: "Switches the low-voltage pump (IN → GPIO 26)." },
+      { img: "water-pump", name: "5 V–6 V DC Pump + Battery Pack", qty: 1, purpose: "Separate low-voltage irrigation pump + 1N4007 diode." },
+      { img: "breadboard", name: "Breadboard & Jumper Wires", qty: 1, purpose: "Clean wiring with common GND." }
+    ],
+    pins: [
+      ["Soil Sensor", "VCC → 3V3, AO → GPIO 35, GND → GND"],
+      ["5 V Relay", "VCC → VIN (5 V), IN → GPIO 26, GND → GND"],
+      ["5–6 V Pump Loop", "5–6 V Battery (+) → COM; NO → Pump (+); Pump (−) → Battery (−) + Common GND + Flyback Diode"]
+    ],
+    steps: [
+      ["Wire the Soil Sensor (3V3, AO→35, GND) and 5 V Relay (VIN, IN→26, GND).", "Same verified pinout as Automatic Plant Watering.", "wiring-smart-irrigation"],
+      ["Connect the 5–6 V DC pump on its own battery pack via COM/NO with the flyback diode.", "Verify common GND and check the schematic carefully.", "schematic-smart-irrigation"]
+    ],
+    code: `// Smart Irrigation — Averaged Moisture + Hysteresis (Soil GPIO 35, Relay GPIO 26)
+const int SOIL_PIN  = 35;
+const int RELAY_PIN = 26;
+const int DRY_START = 2700; // Start watering above this
+const int WET_STOP  = 1900; // Stop watering below this
+const int RELAY_ON  = LOW;
+const int RELAY_OFF = HIGH;
+
+bool watering = false;
+
+int readAverageMoisture() {
+  long sum = 0;
+  for (int i = 0; i < 10; i++) {
+    sum += analogRead(SOIL_PIN);
+    delay(30);
+  }
+  return sum / 10;
+}
+
+void setup() {
+  Serial.begin(115200);
+  pinMode(RELAY_PIN, OUTPUT);
+  digitalWrite(RELAY_PIN, RELAY_OFF);
+}
+
+void loop() {
+  int avg = readAverageMoisture();
+  Serial.printf("Avg soil: %d | Watering: %s\\n", avg, watering ? "ON" : "OFF");
+
+  if (!watering && avg > DRY_START) {
+    watering = true;
+    digitalWrite(RELAY_PIN, RELAY_ON);
+  } else if (watering && avg < WET_STOP) {
+    watering = false;
+    digitalWrite(RELAY_PIN, RELAY_OFF);
+  }
+  delay(1000);
+}`,
+    codeNotes: [
+      "`readAverageMoisture()` takes 10 readings and averages them to ignore electrical noise.",
+      "Hysteresis (`DRY_START` vs `WET_STOP`) prevents the relay from chattering ON and OFF."
+    ],
+    resultImg: "smart-irrigation",
+    resultText: "The irrigation pump turns ON cleanly when soil dries past 2700 and stays ON smoothly until moisture reaches 1900.",
+    trouble: [
+      ["Relay chatters rapidly", "Increase the gap between `DRY_START` and `WET_STOP`."]
+    ],
+    challenge: "Add a maximum continuous watering timer (e.g. 15 seconds) for automatic overflow protection."
+  },
+
+  "automatic-fan": {
+    id: "automatic-fan",
+    name: "Automatic Fan",
+    cat: "Automation",
+    diff: "Hard",
+    time: "60 min",
+    img: "automatic-cooling-fan",
+    diagramSlug: "automatic-fan",
+    esp32: true,
+    explain: "A thermostat-controlled cooling fan! The DHT11 measures room temperature on GPIO 32, and when it rises above 28 °C, the ESP32 switches a 5 V DC fan ON via the relay on GPIO 26.",
+    objective: "Build an automatic low-voltage 5 V DC cooling fan controlled by DHT11 temperature readings.",
+    safetyDiagrams: ["safety-relay-low-voltage-load", "safety-battery-safety"],
+    safetyWarning: "LOW-VOLTAGE DC ONLY: Use a 5 V DC mini fan on its own 5 V–6 V battery pack via Relay COM/NO. NEVER wire a household AC fan to a beginner relay.",
+    components: [
+      { img: "esp32-devkit-v1", name: "ESP32 DevKit V1", qty: 1, purpose: "Reads temperature and switches the relay." },
+      { img: "dht11-sensor", name: "DHT11 Sensor", qty: 1, purpose: "Measures temperature (DATA → GPIO 32)." },
+      { img: "relay-module", name: "5 V Relay Module", qty: 1, purpose: "Switches the 5 V fan supply (IN → GPIO 26)." },
+      { img: "dc-motor", name: "5 V DC Cooling Fan + 5–6 V Battery", qty: 1, purpose: "Low-voltage cooling fan with dedicated battery pack." },
+      { img: "breadboard", name: "Breadboard & Jumper Wires", qty: 1, purpose: "Circuit connections." }
+    ],
+    pins: [
+      ["DHT11", "VCC → 3V3, DATA → GPIO 32, GND → GND"],
+      ["5 V Relay", "VCC → VIN (5 V), IN → GPIO 26, GND → GND"],
+      ["5 V DC Fan Loop", "5–6 V Battery (+) → COM; NO → Fan (+); Fan (−) → Battery (−) + Common GND"]
+    ],
+    steps: [
+      ["Wire the DHT11 sensor.", "VCC → 3V3, DATA → GPIO 32, GND → GND.", "dht11-sensor"],
+      ["Wire the 5 V Relay module.", "VCC → VIN (5 V), IN → GPIO 26, GND → GND.", "relay-module"],
+      ["Wire the 5 V DC fan on its own 5–6 V battery via Relay COM and NO.", "Join battery (−) to Common GND. Match the Automatic Fan wiring diagram.", "wiring-automatic-fan"],
+      ["Verify with the schematic.", "Confirm low-voltage DC battery power only.", "schematic-automatic-fan"]
+    ],
+    code: `// Automatic Cooling Fan — DHT11 (GPIO 32) + 5V Relay (GPIO 26)
+// Install "DHT sensor library" in Arduino IDE Library Manager
+#include <DHT.h>
+
+const int DHT_PIN   = 32;
+const int RELAY_PIN = 26;
+const float FAN_ON_C  = 28.0; // Turn fan ON at 28 C
+const float FAN_OFF_C = 26.5; // Turn fan OFF below 26.5 C
+const int RELAY_ON  = LOW;
+const int RELAY_OFF = HIGH;
+
+DHT dht(DHT_PIN, DHT11);
+bool fanRunning = false;
+
+void setup() {
+  Serial.begin(115200);
+  dht.begin();
+  pinMode(RELAY_PIN, OUTPUT);
+  digitalWrite(RELAY_PIN, RELAY_OFF);
+}
+
+void loop() {
+  float temp = dht.readTemperature();
+  if (isnan(temp)) {
+    Serial.println("DHT11 error — check GPIO 32");
+    delay(2000);
+    return;
+  }
+
+  Serial.printf("Temp: %.1f C | Fan: %s\\n", temp, fanRunning ? "ON" : "OFF");
+  if (!fanRunning && temp >= FAN_ON_C) {
+    fanRunning = true;
+    digitalWrite(RELAY_PIN, RELAY_ON);
+  } else if (fanRunning && temp <= FAN_OFF_C) {
+    fanRunning = false;
+    digitalWrite(RELAY_PIN, RELAY_OFF);
+  }
+  delay(2000);
+}`,
+    codeNotes: [
+      "Hysteresis (ON at 28.0 °C, OFF at 26.5 °C) keeps the fan from clicking on and off rapidly.",
+      "Lower `FAN_ON_C` slightly below your room temperature to test the fan immediately."
+    ],
+    resultImg: "automatic-cooling-fan",
+    resultText: "Warm the DHT11 gently with your fingers — once temperature crosses 28 °C, the relay clicks and the 5 V fan spins up!",
+    trouble: [
+      ["Fan never turns on", "Check Serial Monitor to see your actual room temperature, and lower `FAN_ON_C` to 1 °C above room temp to test."]
+    ],
+    challenge: "Add a Red LED on GPIO 23 (with 220 Ω resistor) that glows whenever the fan is active."
+  },
+
+  "smart-street-light": {
+    id: "smart-street-light",
+    name: "Smart Street Light",
+    cat: "Automation",
+    diff: "Hard",
+    time: "60 min",
+    img: "automatic-street-light",
+    diagramSlug: "smart-street-light",
+    esp32: true,
+    explain: "Real smart cities save energy by switching street lamps automatically at dusk. Here an LDR divider on GPIO 34 commands a 5 V relay on GPIO 26 to power a bright 5 V DC LED lamp.",
+    objective: "Build a dusk-to-dawn low-voltage 5 V LED street lamp controlled by an LDR and relay.",
+    safetyDiagrams: ["safety-relay-low-voltage-load", "safety-battery-safety"],
+    safetyWarning: "LOW-VOLTAGE DC ONLY: Power a 5 V LED lamp from a separate 5 V–6 V battery pack via Relay COM/NO. Never connect mains lighting.",
+    components: [
+      { img: "esp32-devkit-v1", name: "ESP32 DevKit V1", qty: 1, purpose: "Reads ambient light and controls the street lamp relay." },
+      { img: "ldr-sensor", name: "LDR + 10 kΩ Resistor", qty: 1, purpose: "Light-sensing divider on GPIO 34." },
+      { img: "relay-module", name: "5 V Relay Module", qty: 1, purpose: "Switches the 5 V LED lamp (IN → GPIO 26)." },
+      { img: "led-colours", name: "5 V DC LED Lamp + 5–6 V Battery", qty: 1, purpose: "Low-voltage street lamp load." },
+      { img: "breadboard", name: "Breadboard & Jumper Wires", qty: 1, purpose: "Holds the divider and connections." }
+    ],
+    pins: [
+      ["LDR Divider", "3V3 → LDR → GPIO 34 → 10 kΩ → GND"],
+      ["5 V Relay", "VCC → VIN (5 V), IN → GPIO 26, GND → GND"],
+      ["5 V Lamp Loop", "5–6 V Battery (+) → COM; NO → 5 V Lamp (+); Lamp (−) → Battery (−) + Common GND"]
+    ],
+    steps: [
+      ["Build the LDR + 10 kΩ voltage divider on GPIO 34.", "3V3 → LDR → GPIO 34, and 10 kΩ from GPIO 34 → GND.", "ldr-sensor"],
+      ["Wire the 5 V Relay (VCC → VIN, IN → GPIO 26, GND → GND).", "Connect the 5 V LED lamp on its own 5–6 V battery via COM/NO.", "wiring-smart-street-light"],
+      ["Verify against the schematic.", "Confirm common GND and low-voltage DC power only.", "schematic-smart-street-light"]
+    ],
+    code: `// Smart Street Light — LDR Divider (GPIO 34) + 5V Relay (GPIO 26)
+const int LDR_PIN    = 34;
+const int RELAY_PIN  = 26;
+const int DARK_ON    = 1300; // Turn lamp ON below this
+const int BRIGHT_OFF = 1700; // Turn lamp OFF above this
+const int RELAY_ON   = LOW;
+const int RELAY_OFF  = HIGH;
+
+bool lampOn = false;
+
+void setup() {
+  Serial.begin(115200);
+  pinMode(RELAY_PIN, OUTPUT);
+  digitalWrite(RELAY_PIN, RELAY_OFF);
+}
+
+void loop() {
+  int light = analogRead(LDR_PIN);
+  Serial.printf("Light: %d | Street Lamp: %s\\n", light, lampOn ? "ON" : "OFF");
+
+  if (!lampOn && light < DARK_ON) {
+    lampOn = true;
+    digitalWrite(RELAY_PIN, RELAY_ON);
+  } else if (lampOn && light > BRIGHT_OFF) {
+    lampOn = false;
+    digitalWrite(RELAY_PIN, RELAY_OFF);
+  }
+  delay(300);
+}`,
+    codeNotes: [
+      "Using two thresholds (`DARK_ON` and `BRIGHT_OFF`) prevents the street light from turning itself off when its own glow hits the LDR.",
+      "Keep the LDR shaded from the lamp's direct beam."
+    ],
+    resultImg: "automatic-street-light",
+    resultText: "Cover the LDR to simulate nightfall — the relay clicks and your 5 V LED street lamp illuminates!",
+    trouble: [
+      ["Lamp turns ON then immediately OFF", "The lamp is shining onto the LDR! Point the lamp away from the LDR or add a small paper shade."]
+    ],
+    challenge: "Add a 2-second confirmation delay so a passing shadow doesn't trigger the street light."
+  },
+
+  "water-tank-alarm": {
+    id: "water-tank-alarm",
+    name: "Water Tank Alarm",
+    cat: "Automation",
+    diff: "Hard",
+    time: "60 min",
+    img: "water-tank-level-monitor",
+    diagramSlug: "water-tank-alarm",
+    esp32: true,
+    explain: "Protect tanks from running dry or overflowing! The water sensor on GPIO 33 monitors water height continuously and flashes urgent Red (Empty) or Green (Full Overflow) alerts on GPIO 25, 26, and 27.",
+    objective: "Build a 3-LED water tank monitoring and overflow alert system on GPIO 33, 25, 26, and 27.",
+    safetyDiagrams: ["safety-led-polarity"],
+    safetyWarning: "Power the water sensor from 3V3 only. Keep the ESP32 and breadboard safely away from water splashes.",
+    components: [
+      { img: "esp32-devkit-v1", name: "ESP32 DevKit V1", qty: 1, purpose: "Monitors tank depth and flashes alerts." },
+      { img: "water-level-sensor", name: "Water Level Sensor", qty: 1, purpose: "Reads water level on GPIO 33." },
+      { img: "led-colours", name: "Red, Yellow, Green LEDs", qty: 3, purpose: "Low/Empty, Medium, and Full/Overflow indicators." },
+      { img: "resistor-colour-bands", name: "220 Ω Resistors", qty: 3, purpose: "Protects each LED." },
+      { img: "breadboard", name: "Breadboard & Jumper Wires", qty: 1, purpose: "Holds the circuit." }
+    ],
+    pins: [
+      ["Water Sensor", "VCC → 3V3, AO → GPIO 33, GND → GND"],
+      ["Red LED (Low/Alert) + 220 Ω", "GPIO 25"],
+      ["Yellow LED (Medium) + 220 Ω", "GPIO 26"],
+      ["Green LED (Full/Overflow) + 220 Ω", "GPIO 27"],
+      ["All 3 LED Cathodes (−)", "ESP32 GND"]
+    ],
+    steps: [
+      ["Wire the Water Level Sensor to 3V3, GND, and GPIO 33.", "Keep the top connector pins dry.", "wiring-water-tank-alarm"],
+      ["Wire Red (25), Yellow (26), and Green (27) LEDs each with a 220 Ω resistor.", "Connect all 3 cathodes (−) to GND and verify with the schematic.", "schematic-water-tank-alarm"]
+    ],
+    code: `// Water Tank Alarm — Sensor GPIO 33, LEDs GPIO 25 (Red), 26 (Yellow), 27 (Green)
+const int WATER_PIN = 33;
+const int RED_PIN   = 25;
+const int YEL_PIN   = 26;
+const int GRN_PIN   = 27;
+
+void setup() {
+  Serial.begin(115200);
+  pinMode(RED_PIN, OUTPUT);
+  pinMode(YEL_PIN, OUTPUT);
+  pinMode(GRN_PIN, OUTPUT);
+}
+
+void loop() {
+  int level = analogRead(WATER_PIN);
+  Serial.printf("Tank Level: %d\\n", level);
+
+  if (level < 600) {
+    // CRITICAL LOW: Flash Red
+    digitalWrite(YEL_PIN, LOW); digitalWrite(GRN_PIN, LOW);
+    digitalWrite(RED_PIN, HIGH); delay(200);
+    digitalWrite(RED_PIN, LOW);  delay(200);
+  } else if (level < 1700) {
+    // NORMAL: Steady Yellow
+    digitalWrite(RED_PIN, LOW); digitalWrite(YEL_PIN, HIGH); digitalWrite(GRN_PIN, LOW);
+    delay(300);
+  } else {
+    // FULL / OVERFLOW ALERT: Flash Green
+    digitalWrite(RED_PIN, LOW); digitalWrite(YEL_PIN, LOW);
+    digitalWrite(GRN_PIN, HIGH); delay(200);
+    digitalWrite(GRN_PIN, LOW);  delay(200);
+  }
+}`,
+    codeNotes: [
+      "Flashing Red warns of an empty tank; steady Yellow means safe mid-level; flashing Green warns that the tank is full!",
+      "Calibrate `600` and `1700` using Serial Monitor at 115200 baud."
+    ],
+    resultImg: "water-tank-level-monitor",
+    resultText: "Watch the LEDs switch from flashing Red (empty) to steady Yellow (mid-level) to flashing Green (tank full)!",
+    trouble: [
+      ["Stuck in flashing Red", "Verify sensor VCC is on 3V3 and signal AO is on GPIO 33."]
+    ],
+    challenge: "Add an active buzzer on GPIO 22 that beeps whenever the tank reaches the Full Overflow level!"
+  },
+
+  // =========================================================================
+  // ROBOTICS PROJECTS (ESP32 + L298N MOTOR DRIVER + SEPARATE BATTERY)
+  // =========================================================================
+  "mini-robot-car": {
+    id: "mini-robot-car",
+    name: "Mini Robot Car",
+    cat: "Robotics",
+    diff: "Hard",
+    time: "2 hours",
+    img: "chassis-2wd-assembled",
+    diagramSlug: "mini-robot-car",
+    esp32: true,
+    explain: "DC motors draw far more current than an ESP32 pin can supply. An L298N dual H-bridge driver takes tiny 3.3 V logic signals from the ESP32 and switches high-current battery power to spin both wheels forward, backward, left, or right!",
+    objective: "Wire an ESP32 to an L298N motor driver with separate motor battery + USB power bank + common GND, and drive a 2WD robot car.",
+    safetyDiagrams: ["safety-motor-driver-power-and-common-ground", "safety-battery-safety"],
+    safetyWarning: "MANDATORY ROBOTICS RULE: NEVER connect DC motors directly to ESP32 pins! Always power the L298N (+12V) from its own battery pack (2×18650 or 4×AA), power the ESP32 from a USB Power Bank, and connect a COMMON GND wire between L298N GND and ESP32 GND.",
+    components: [
+      { img: "esp32-devkit-v1", name: "ESP32 DevKit V1", qty: 1, purpose: "Sends direction & speed signals to the L298N." },
+      { img: "l298n-motor-driver", name: "L298N Motor Driver", qty: 1, purpose: "Safely drives Left and Right TT DC motors." },
+      { img: "chassis-2wd-assembled", name: "2WD Robot Chassis + 2× TT Motors", qty: 1, purpose: "Frame, wheels, and gear motors." },
+      { img: "battery-holder-aa", name: "Motor Battery Pack (7.4 V–9 V)", qty: 1, purpose: "Dedicated power for L298N +12V / GND." },
+      { img: "esp32-laptop-usb", name: "5 V USB Power Bank", qty: 1, purpose: "Powers the ESP32 cleanly via Micro-USB." }
+    ],
+    pins: [
+      ["L298N ENA (Left Speed PWM)", "GPIO 14"],
+      ["L298N IN1 (Left Dir A)", "GPIO 27"],
+      ["L298N IN2 (Left Dir B)", "GPIO 26"],
+      ["L298N IN3 (Right Dir A)", "GPIO 25"],
+      ["L298N IN4 (Right Dir B)", "GPIO 33"],
+      ["L298N ENB (Right Speed PWM)", "GPIO 32"],
+      ["Left & Right TT Motors", "L298N OUT1/OUT2 (Left), OUT3/OUT4 (Right)"],
+      ["Power & Common GND", "Battery Pack → L298N +12V & GND; USB Power Bank → ESP32; Common GND wire between L298N GND & ESP32 GND"]
+    ],
+    steps: [
+      ["Study the Motor Driver Power & Common Ground diagram first.", "Separate power prevents brownouts; common GND lets logic signals work.", "safety-motor-driver-power-and-common-ground"],
+      ["Mount the 2× TT Motors onto the 2WD chassis.", "Connect Left Motor to L298N OUT1/OUT2 and Right Motor to OUT3/OUT4.", "robot-car-parts"],
+      ["Remove the ENA and ENB jumper caps on the L298N.", "Connect ENA → GPIO 14, IN1 → 27, IN2 → 26, IN3 → 25, IN4 → 33, ENB → GPIO 32.", "wiring-mini-robot-car"],
+      ["Connect power and COMMON GND.", "Motor Battery (+) → L298N +12V, Battery (−) → L298N GND, AND run a black jumper from L298N GND to ESP32 GND. Power ESP32 via USB.", "schematic-mini-robot-car"]
+    ],
+    code: `// Mini Robot Car — L298N (IN1=27, IN2=26, IN3=25, IN4=33, ENA=14, ENB=32)
+const int ENA = 14, IN1 = 27, IN2 = 26; // Left motor
+const int ENB = 32, IN3 = 25, IN4 = 33; // Right motor
+
+void drive(int l1, int l2, int r1, int r2, int speed = 200) {
+  analogWrite(ENA, speed);
+  analogWrite(ENB, speed);
+  digitalWrite(IN1, l1); digitalWrite(IN2, l2);
+  digitalWrite(IN3, r1); digitalWrite(IN4, r2);
+}
+
+void forward()  { drive(HIGH, LOW,  HIGH, LOW); }
+void backward() { drive(LOW,  HIGH, LOW,  HIGH); }
+void turnLeft() { drive(LOW,  HIGH, HIGH, LOW, 180); }
+void turnRight(){ drive(HIGH, LOW,  LOW,  HIGH, 180); }
+void stopCar()  { drive(LOW,  LOW,  LOW,  LOW, 0); }
+
+void setup() {
+  int pins[] = {ENA, IN1, IN2, ENB, IN3, IN4};
+  for (int p : pins) pinMode(p, OUTPUT);
+  stopCar();
+  delay(1500);
+}
+
+void loop() {
+  forward();   delay(1500);
+  stopCar();   delay(400);
+  turnRight(); delay(550);
+  stopCar();   delay(400);
+  backward();  delay(1000);
+  stopCar();   delay(1500);
+}`,
+    codeNotes: [
+      "`analogWrite(ENA, speed)` controls motor speed (0 to 255) using PWM.",
+      "If one wheel spins backwards during `forward()`, simply swap that motor's two wires in OUT1/OUT2 (or OUT3/OUT4)."
+    ],
+    resultImg: "chassis-2wd-assembled",
+    resultText: "Place the robot on the floor — it drives forward, pauses, turns right, reverses, and repeats!",
+    trouble: [
+      ["Motors do not move at all", "Check the COMMON GND wire between L298N GND and ESP32 GND, and check that the motor battery is charged."],
+      ["One wheel spins the wrong way", "Swap that motor's two wires in its L298N OUT screw terminal."]
+    ],
+    challenge: "Program the robot to drive in a complete square (4 forward legs + four 90° right turns) and stop."
+  },
+
+  "obstacle-avoiding-robot": {
+    id: "obstacle-avoiding-robot",
+    name: "Obstacle Avoiding Robot",
+    cat: "Robotics",
+    diff: "Hard",
+    time: "3 hours",
+    img: "obstacle-avoiding-robot",
+    diagramSlug: "obstacle-avoiding-robot",
+    esp32: true,
+    explain: "Combine your Mini Robot Car with an HC-SR04 ultrasonic sensor! The robot drives forward autonomously, measures distance ahead, and automatically backs up and turns away from obstacles.",
+    objective: "Build a self-driving obstacle-avoiding robot using L298N + HC-SR04 (with 1 kΩ/2 kΩ ECHO voltage divider).",
+    safetyDiagrams: ["safety-motor-driver-power-and-common-ground", "safety-echo-voltage-divider"],
+    safetyWarning: "TWO MANDATORY SAFETY RULES: (1) Always use the 1 kΩ / 2 kΩ voltage divider on HC-SR04 ECHO → GPIO 18. (2) Power motors ONLY via L298N + separate battery pack with COMMON GND.",
+    components: [
+      { img: "esp32-devkit-v1", name: "ESP32 DevKit V1", qty: 1, purpose: "Brain of the autonomous robot." },
+      { img: "l298n-motor-driver", name: "L298N Motor Driver + 2WD Chassis", qty: 1, purpose: "Drives both TT gear motors safely." },
+      { img: "hc-sr04-ultrasonic", name: "HC-SR04 Ultrasonic Sensor", qty: 1, purpose: "Detects obstacles ahead (TRIG 5, ECHO 18)." },
+      { img: "resistor-colour-bands", name: "1 kΩ + 2 kΩ Resistors", qty: 2, purpose: "Mandatory ECHO 5 V → 3.33 V voltage divider." },
+      { img: "battery-holder-aa", name: "Motor Battery + USB Power Bank", qty: 2, purpose: "Separate power supplies with Common GND." }
+    ],
+    pins: [
+      ["L298N Motor Driver", "ENA 14, IN1 27, IN2 26, IN3 25, IN4 33, ENB 32"],
+      ["HC-SR04 VCC & GND", "VIN (5 V) & Common GND"],
+      ["HC-SR04 TRIG", "GPIO 5"],
+      ["HC-SR04 ECHO", "1 kΩ → GPIO 18 → 2 kΩ → GND (Voltage Divider)"],
+      ["Power", "Motor Battery → L298N +12V/GND; USB Power Bank → ESP32; Common GND"]
+    ],
+    steps: [
+      ["Complete the Mini Robot Car L298N wiring first.", "Test that forward/reverse/turns work properly before adding the sensor.", "safety-motor-driver-power-and-common-ground"],
+      ["Build the 1 kΩ / 2 kΩ voltage divider for HC-SR04 ECHO → GPIO 18.", "Never connect 5 V ECHO directly to ESP32 GPIO 18.", "safety-echo-voltage-divider"],
+      ["Mount the HC-SR04 at the front of the chassis.", "Connect VCC → VIN (5 V), TRIG → GPIO 5, ECHO (via divider) → GPIO 18, GND → Common GND.", "wiring-obstacle-avoiding-robot"],
+      ["Verify the complete system schematic before powering ON.", "Double-check Common GND across ESP32, L298N, Battery, and HC-SR04.", "schematic-obstacle-avoiding-robot"]
+    ],
+    code: `// Obstacle-Avoiding Robot — L298N + HC-SR04 (TRIG 5, ECHO 18 via 1k/2k)
+const int ENA = 14, IN1 = 27, IN2 = 26;
+const int ENB = 32, IN3 = 25, IN4 = 33;
+const int TRIG_PIN = 5, ECHO_PIN = 18;
+const int SAFE_CM  = 22;
+
+void drive(int l1, int l2, int r1, int r2, int spd = 190) {
+  analogWrite(ENA, spd); analogWrite(ENB, spd);
+  digitalWrite(IN1, l1); digitalWrite(IN2, l2);
+  digitalWrite(IN3, r1); digitalWrite(IN4, r2);
+}
+void forward()  { drive(HIGH, LOW, HIGH, LOW); }
+void backward() { drive(LOW, HIGH, LOW, HIGH, 170); }
+void turnRight(){ drive(HIGH, LOW, LOW, HIGH, 180); }
+void stopCar()  { drive(LOW, LOW, LOW, LOW, 0); }
+
+long getDistanceCm() {
+  digitalWrite(TRIG_PIN, LOW); delayMicroseconds(2);
+  digitalWrite(TRIG_PIN, HIGH); delayMicroseconds(10);
+  digitalWrite(TRIG_PIN, LOW);
+  long d = pulseIn(ECHO_PIN, HIGH, 30000);
+  return d == 0 ? 999 : d * 0.034 / 2;
+}
+
+void setup() {
+  Serial.begin(115200);
+  int pins[] = {ENA, IN1, IN2, ENB, IN3, IN4, TRIG_PIN};
+  for (int p : pins) pinMode(p, OUTPUT);
+  pinMode(ECHO_PIN, INPUT);
+  stopCar();
+}
+
+void loop() {
+  long cm = getDistanceCm();
+  Serial.printf("Ahead: %ld cm\\n", cm);
+  if (cm < SAFE_CM) {
+    stopCar();   delay(200);
+    backward();  delay(350);
+    turnRight(); delay(450);
+    stopCar();   delay(150);
+  } else {
+    forward();
+  }
+  delay(60);
+}`,
+    codeNotes: [
+      "Every 60 ms the robot checks `getDistanceCm()`. If anything is closer than 22 cm, it stops, backs up, turns right, and continues!",
+      "Test first with the robot lifted off the desk so you can wave your hand in front of the sensor."
+    ],
+    resultImg: "ultrasonic-echo-robot",
+    resultText: "Your robot cruises around the room and smoothly steers away before bumping into walls or furniture!",
+    trouble: [
+      ["Robot keeps spinning in circles", "Check Serial Monitor — if distance is stuck at 0, verify the HC-SR04 VCC (VIN) and 1k/2k divider."],
+      ["Robot crashes into walls", "Increase `SAFE_CM` from 22 to 30 or lower motor `spd` to 150."]
+    ],
+    challenge: "Alternate between turning LEFT and turning RIGHT on consecutive obstacles so the robot doesn't get stuck in corners."
+  },
+
+  "line-following-robot": {
+    id: "line-following-robot",
+    name: "Line Following Robot",
+    cat: "Robotics",
+    diff: "Hard",
+    time: "3 hours",
+    img: "line-following-robot",
+    diagramSlug: "line-following-robot",
+    esp32: true,
+    explain: "Two infrared (IR) line sensors mounted under the nose detect black electrical tape on a white floor. When the left sensor sees black, the robot steers left; when the right sees black, it steers right!",
+    objective: "Add 2× IR line sensors (GPIO 34 & GPIO 35) to your L298N robot car to follow a black track automatically.",
+    safetyDiagrams: ["safety-motor-driver-power-and-common-ground"],
+    safetyWarning: "Power the 2× IR sensors from 3V3 (so OUT stays at 3.3 V on input-only GPIO 34 and 35). Keep separate battery power + Common GND for the L298N.",
+    components: [
+      { img: "esp32-devkit-v1", name: "ESP32 DevKit V1", qty: 1, purpose: "Reads Left/Right IR sensors and steers the motors." },
+      { img: "l298n-motor-driver", name: "L298N + 2WD Robot Chassis", qty: 1, purpose: "Drives both wheels safely." },
+      { img: "line-following-robot", name: "IR Line Tracking Sensors", qty: 2, purpose: "Left sensor → GPIO 34, Right sensor → GPIO 35." },
+      { img: "battery-holder-aa", name: "Motor Battery + USB Power Bank", qty: 2, purpose: "Separate power supplies with Common GND." }
+    ],
+    pins: [
+      ["L298N Motor Driver", "ENA 14, IN1 27, IN2 26, IN3 25, IN4 33, ENB 32"],
+      ["Left IR Sensor", "VCC → 3V3, GND → GND, OUT → GPIO 34"],
+      ["Right IR Sensor", "VCC → 3V3, GND → GND, OUT → GPIO 35"],
+      ["Power", "Motor Battery → L298N +12V/GND; USB Power Bank → ESP32; Common GND"]
+    ],
+    steps: [
+      ["Mount Left and Right IR sensors at the front underside of the chassis.", "Position them ~1–2 cm above the floor, spaced slightly wider than your black tape.", "line-following-robot"],
+      ["Wire both IR sensors to 3V3 and GND, with Left OUT → GPIO 34 and Right OUT → GPIO 35.", "GPIO 34 and 35 are input-only pins — perfect for sensor inputs.", "wiring-line-following-robot"],
+      ["Verify the L298N, separate battery, and Common GND against the schematic.", "Adjust each IR sensor's tiny blue potentiometer until its indicator LED turns OFF on black tape and ON on white paper.", "schematic-line-following-robot"]
+    ],
+    code: `// Line-Following Robot — L298N + 2x IR Sensors (Left GPIO 34, Right GPIO 35)
+const int ENA = 14, IN1 = 27, IN2 = 26;
+const int ENB = 32, IN3 = 25, IN4 = 33;
+const int LEFT_IR  = 34;
+const int RIGHT_IR = 35;
+
+// Most IR modules output HIGH (1) on black line, LOW (0) on white floor.
+const int LINE_DETECTED = HIGH;
+
+void setMotors(int leftSpd, int rightSpd) {
+  analogWrite(ENA, leftSpd);
+  analogWrite(ENB, rightSpd);
+  digitalWrite(IN1, leftSpd > 0 ? HIGH : LOW); digitalWrite(IN2, LOW);
+  digitalWrite(IN3, rightSpd > 0 ? HIGH : LOW); digitalWrite(IN4, LOW);
+}
+
+void setup() {
+  int outPins[] = {ENA, IN1, IN2, ENB, IN3, IN4};
+  for (int p : outPins) pinMode(p, OUTPUT);
+  pinMode(LEFT_IR, INPUT);
+  pinMode(RIGHT_IR, INPUT);
+  setMotors(0, 0);
+}
+
+void loop() {
+  bool leftOnLine  = (digitalRead(LEFT_IR)  == LINE_DETECTED);
+  bool rightOnLine = (digitalRead(RIGHT_IR) == LINE_DETECTED);
+
+  if (!leftOnLine && !rightOnLine) {
+    setMotors(170, 170); // Centered over line -> straight
+  } else if (leftOnLine && !rightOnLine) {
+    setMotors(60, 180);  // Drift right -> steer left
+  } else if (!leftOnLine && rightOnLine) {
+    setMotors(180, 60);  // Drift left -> steer right
+  } else {
+    setMotors(0, 0);     // Both on black (stop line)
+  }
+  delay(20);
+}`,
+    codeNotes: [
+      "Slowing one wheel while keeping the other moving creates smooth, gentle steering along curves.",
+      "If your IR sensors output LOW on black tape, simply change `LINE_DETECTED` to `LOW`."
+    ],
+    resultImg: "line-following-robot",
+    resultText: "Lay down a loop of black electrical tape on a light floor — your robot tracks every curve automatically!",
+    trouble: [
+      ["Robot steers away from the line", "Swap Left/Right sensor pins (34 and 35) or flip `LINE_DETECTED` to `LOW`."],
+      ["Overshoots sharp turns", "Reduce cruising speed from 170 to 135 so the sensors have more time to react."]
+    ],
+    challenge: "Add a 'search mode' so if the robot completely loses the line, it gently sweeps left and right to find it again."
+  },
+
+  "bluetooth-controlled-robot": {
+    id: "bluetooth-controlled-robot",
+    name: "Bluetooth Controlled Robot",
+    cat: "Robotics",
+    diff: "Hard",
+    time: "3 hours",
+    img: "bluetooth-robot",
+    diagramSlug: "bluetooth-robot",
+    esp32: true,
+    explain: "The ESP32 has Bluetooth built right into the chip — no extra HC-05 module needed! Pair your phone with 'EdTechra-Robot' and send single-letter drive commands (F, B, L, R, S).",
+    objective: "Drive your L298N robot car wirelessly from a smartphone using the ESP32's built-in Bluetooth Classic.",
+    safetyDiagrams: ["safety-motor-driver-power-and-common-ground"],
+    safetyWarning: "Power the L298N from its separate motor battery pack and the ESP32 from a USB Power Bank, with a mandatory COMMON GND wire.",
+    components: [
+      { img: "esp32-devkit-v1", name: "ESP32 DevKit V1 (Built-in Bluetooth)", qty: 1, purpose: "Receives wireless commands from your phone." },
+      { img: "l298n-motor-driver", name: "L298N + 2WD Robot Chassis", qty: 1, purpose: "Drives both motors safely." },
+      { img: "battery-holder-aa", name: "Motor Battery + USB Power Bank", qty: 2, purpose: "Separate power supplies + Common GND." },
+      { img: "smartphone-smart-bulb", name: "Android Phone + Serial Bluetooth Terminal App", qty: 1, purpose: "Sends F, B, L, R, S commands over Bluetooth." }
+    ],
+    pins: [
+      ["L298N Motor Driver", "ENA 14, IN1 27, IN2 26, IN3 25, IN4 33, ENB 32"],
+      ["Bluetooth Module", "Built into ESP32 — zero extra wires needed!"],
+      ["Power", "Motor Battery → L298N +12V/GND; USB Power Bank → ESP32; Common GND"]
+    ],
+    steps: [
+      ["Use the verified Mini Robot Car L298N wiring.", "ENA 14, IN1 27, IN2 26, IN3 25, IN4 33, ENB 32 + Separate Battery + Common GND.", "wiring-bluetooth-robot"],
+      ["Confirm zero extra Bluetooth wiring is needed.", "ESP32 DevKit V1 includes built-in Bluetooth Classic.", "schematic-bluetooth-robot"],
+      ["Upload the code, then pair your phone to 'EdTechra-Robot'.", "Open any Serial Bluetooth Terminal app and send F (Forward), B (Back), L (Left), R (Right), or S (Stop).", "bluetooth-robot"]
+    ],
+    code: `// Bluetooth Controlled Robot — Built-in ESP32 Bluetooth + L298N
+#include "BluetoothSerial.h"
+BluetoothSerial SerialBT;
+
+const int ENA = 14, IN1 = 27, IN2 = 26;
+const int ENB = 32, IN3 = 25, IN4 = 33;
+
+void drive(int l1, int l2, int r1, int r2, int spd = 200) {
+  analogWrite(ENA, spd); analogWrite(ENB, spd);
+  digitalWrite(IN1, l1); digitalWrite(IN2, l2);
+  digitalWrite(IN3, r1); digitalWrite(IN4, r2);
+}
+
+void setup() {
+  Serial.begin(115200);
+  int pins[] = {ENA, IN1, IN2, ENB, IN3, IN4};
+  for (int p : pins) pinMode(p, OUTPUT);
+  drive(LOW, LOW, LOW, LOW, 0);
+
+  SerialBT.begin("EdTechra-Robot"); // Bluetooth device name
+  Serial.println("Pair with 'EdTechra-Robot' and send F, B, L, R, S");
+}
+
+void loop() {
+  if (SerialBT.available()) {
+    char cmd = toupper(SerialBT.read());
+    if      (cmd == 'F') drive(HIGH, LOW,  HIGH, LOW);      // Forward
+    else if (cmd == 'B') drive(LOW,  HIGH, LOW,  HIGH);     // Backward
+    else if (cmd == 'L') drive(LOW,  HIGH, HIGH, LOW, 180); // Left
+    else if (cmd == 'R') drive(HIGH, LOW,  LOW,  HIGH, 180);// Right
+    else if (cmd == 'S') drive(LOW,  LOW,  LOW,  LOW, 0);   // Stop
+  }
+}`,
+    codeNotes: [
+      "`BluetoothSerial.h` is built into the ESP32 Arduino core — no extra library installation needed!",
+      "`toupper(...)` ensures both lowercase `f` and uppercase `F` work."
+    ],
+    resultImg: "bluetooth-robot",
+    resultText: "Pair your phone with 'EdTechra-Robot' and steer your car wirelessly around the room!",
+    trouble: [
+      ["'EdTechra-Robot' not visible in phone Bluetooth", "Press the EN (reset) button on the ESP32 and make sure your board is an ESP32 DevKit V1 (ESP32-WROOM-32)."],
+      ["Robot keeps moving after I stop tapping", "Send 'S' to stop, or add a timeout that stops the motors if no command arrives for 500 ms."]
+    ],
+    challenge: "Add speed gears! Make '1' set slow speed (130), '2' medium (190), and '3' turbo (255)."
+  }
+});
+
+// Ordered list of all 34 Project Library entries
+window.PROJECT_LIST = [
+  "first-led-circuit", "switch-controlled-led", "two-led-circuit", "series-led-circuit", "parallel-led-circuit",
+  "one-second-blink", "fast-blink", "sos-signal", "traffic-lights", "police-lights", "dj-lights", "running-lights", "knight-rider", "random-lights",
+  "first-buzzer", "electronic-doorbell", "security-alarm", "sos-sound", "mini-piano", "police-siren",
+  "light-detector", "automatic-night-light", "temperature-monitor", "soil-moisture-detector", "water-level-monitor",
+  "soil-moisture-traffic-lights",
+  "automatic-plant-watering", "smart-irrigation", "automatic-fan", "smart-street-light", "water-tank-alarm",
+  "mini-robot-car", "obstacle-avoiding-robot", "line-following-robot", "bluetooth-controlled-robot"
+].map(id => window.PROJECTS_DATA[id]);
