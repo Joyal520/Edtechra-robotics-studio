@@ -453,7 +453,7 @@ window.CURRICULUM_STAGES = [
       { id: "s7-light-sensor-ldr-", title: "Light sensor (LDR)", img: "ldr-bright-light", type: "project", projectId: "light-detector" },
       { id: "s7-temperature-and-humidity", title: "Temperature and humidity", img: "dht11-sensor", type: "project", projectId: "temperature-monitor" },
       { id: "s7-soil-moisture", title: "Soil moisture", img: "soil-dry", type: "project", projectId: "soil-moisture-detector" },
-      { id: "s7-soil-moisture-traffic-lights", title: "Soil Moisture Traffic Light System", img: "soil-traffic-completed", type: "project", projectId: "soil-moisture-traffic-lights" },
+      { id: "s7-soil-moisture-traffic-lights", title: "Soil Moisture Traffic Light System", img: "soil-moisture-traffic-light", type: "project", projectId: "soil-moisture-traffic-lights" },
       { id: "s7-distance-sensor", title: "Distance sensor (HC-SR04)", img: "ultrasonic-distance", type: "project", projectId: "security-alarm" }
     ]
   },

@@ -371,7 +371,7 @@ void loop() {
     cat: "Sensor",
     diff: "Medium",
     time: "45 min",
-    img: "soil-traffic-completed",
+    img: "soil-moisture-traffic-light",
     diagramSlug: "soil-moisture-traffic-lights",
     soilTrafficFlow: true,
     esp32: true,
@@ -462,7 +462,7 @@ void loop() {
       "`HIGHER_IS_DRIER` lets you adapt the sketch to either capacitive sensors (higher = drier) or resistive sensors (higher = wetter).",
       "Always calibrate `DRY_THRESHOLD` and `WET_THRESHOLD` using Serial Monitor at `115200` baud for your specific soil and sensor."
     ],
-    resultImg: "soil-traffic-completed",
+    resultImg: "soil-moisture-traffic-light",
     resultText: "Red glows in dry soil, Yellow glows in damp average soil, and Green glows in well-watered moist soil!",
     trouble: [
       ["Only one LED ever stays on", "Open Serial Monitor at 115200 baud, note your dry vs wet readings, and update `DRY_THRESHOLD` and `WET_THRESHOLD`."],

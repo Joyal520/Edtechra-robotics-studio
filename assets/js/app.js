@@ -399,14 +399,14 @@
         <p>${renderInlineCode(proj.explain)}</p>
         <p><b>Goal:</b> ${renderInlineCode(proj.objective)}</p>
         <div class="diagram-stack">
-          ${diagramStage("soil-traffic-conditions", "Three Soil Conditions — Red, Yellow, Green")}
+          ${diagramStage("soil-moisture-traffic-light", "Soil Moisture Traffic Light System")}
+          ${diagramStage("soil-traffic-conditions", "Three Soil Conditions — Dry, Average, Good")}
         </div>
       </section>
 
       <section class="sec" id="s2">
         <div class="sec-head"><span class="sec-badge">Step 02</span><h2>Identify Components</h2></div>
-        ${diagramStage("soil-traffic-components", "Component Collection")}
-        <div class="parts-grid" style="margin-top:14px">
+        <div class="parts-grid">
           ${proj.components.map(c => `
             <div class="part-card">
               ${imgTag(c.img, "", c.name)}
@@ -513,7 +513,7 @@
       <section class="sec" id="s9">
         <div class="sec-head"><span class="sec-badge">Step 09</span><h2>Test Moist Soil</h2></div>
         <p>Water the soil gently and wait a few seconds. The <b>Green LED (GPIO 27)</b> glows brightly to show healthy moisture!</p>
-        ${diagramStage("soil-traffic-completed", "Completed Project — Good Moisture (Green LED)")}
+        ${diagramStage("soil-moisture-traffic-light", "Completed Project — Good Moisture (Green LED)")}
       </section>
 
       <section class="sec" id="s10">

@@ -305,11 +305,11 @@ window.DIAGRAM_ASSETS = {
     "notes": "OK: Standard IEEE symbols; verified pins",
     "kind": "schematic"
   },
-  "soil-traffic-components": {
-    "path": "assets/diagrams/soil-traffic/components.svg",
-    "alt": "Component Collection for Soil Moisture Traffic Light System",
-    "title": "Component Collection — Soil Moisture Traffic Light System",
-    "pins": "ESP32 DevKit V1, Capacitive Soil Sensor, Red/Yellow/Green LEDs, 3x 220 Ω Resistors, Breadboard, Jumper Wires, USB Cable",
+  "soil-moisture-traffic-light": {
+    "path": "assets/diagrams/soil-traffic/soil-moisture-traffic-light.png",
+    "alt": "Soil Moisture Traffic Light System — Plant, Capacitive Soil Sensor, ESP32, and Red/Yellow/Green LEDs",
+    "title": "Soil Moisture Traffic Light System",
+    "pins": "Soil AO -> GPIO 34; Red -> GPIO 25; Yellow -> GPIO 26; Green -> GPIO 27",
     "kind": "reference"
   },
   "soil-traffic-circuit": {
@@ -329,15 +329,8 @@ window.DIAGRAM_ASSETS = {
   "soil-traffic-conditions": {
     "path": "assets/diagrams/soil-traffic/three-conditions.svg",
     "alt": "Three Soil Conditions: Dry Soil (Red), Average Moisture (Yellow), Good Moisture (Green)",
-    "title": "Three Soil Conditions — Red, Yellow, Green",
+    "title": "Three Soil Conditions — DRY, AVERAGE, GOOD",
     "pins": "Dry -> Red LED; Average -> Yellow LED; Good -> Green LED",
-    "kind": "reference"
-  },
-  "soil-traffic-completed": {
-    "path": "assets/diagrams/soil-traffic/completed-project.svg",
-    "alt": "Completed Soil Moisture Traffic Light System Project",
-    "title": "Completed Project — Soil Moisture Traffic Light System",
-    "pins": "Capacitive Soil Sensor in plant pot + Red/Yellow/Green LEDs on breadboard + ESP32",
     "kind": "reference"
   },
   "wiring-esp32-interactive-mini-piano": {

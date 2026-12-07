@@ -475,13 +475,15 @@ section.sec, div.sec {
   overflow: hidden;
   display: flex;
   flex-direction: column;
+  height: 100%;
 }
 .part-card img {
   width: 100%;
-  aspect-ratio: 4 / 3;
+  height: 150px;
   object-fit: contain;
   background: #fff;
-  padding: 8px;
+  padding: 10px;
+  border-bottom: 1px solid var(--line-soft);
 }
 .part-card .pb {
   padding: 10px 12px;

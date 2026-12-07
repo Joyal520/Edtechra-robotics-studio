@@ -1,57 +1,126 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 620" role="img" aria-label="Three Soil Conditions: Dry Soil Red LED, Average Moisture Yellow LED, Good Moisture Green LED">
-  <rect width="1200" height="620" fill="#ffffff"/>
-  <text x="44" y="52" font-family="system-ui,Segoe UI,sans-serif" font-size="28" font-weight="800" fill="#0f1f3d">Three Soil Conditions — Traffic Light Indications</text>
-  <line x1="44" y1="72" x2="1156" y2="72" stroke="#e2e8f0" stroke-width="2"/>
-  <line x1="44" y1="72" x2="240" y2="72" stroke="#1d6fe8" stroke-width="4"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 560" role="img" aria-label="Three Soil Conditions: DRY (Red LED), AVERAGE (Yellow LED), GOOD (Green LED)">
+  <defs>
+    <linearGradient id="potGrad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#c96b45"/>
+      <stop offset="35%" stop-color="#dc7c54"/>
+      <stop offset="100%" stop-color="#9e4727"/>
+    </linearGradient>
+    <linearGradient id="rimGrad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#d4754e"/>
+      <stop offset="40%" stop-color="#e48760"/>
+      <stop offset="100%" stop-color="#a84d2b"/>
+    </linearGradient>
+    <radialGradient id="redGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#ef4444" stop-opacity="0.55"/>
+      <stop offset="100%" stop-color="#ef4444" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="yelGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#facc15" stop-opacity="0.6"/>
+      <stop offset="100%" stop-color="#facc15" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="grnGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#22c55e" stop-opacity="0.55"/>
+      <stop offset="100%" stop-color="#22c55e" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
 
-  <!-- Panel 1: DRY SOIL -> RED -->
-  <g transform="translate(55, 110)">
-    <rect x="0" y="0" width="340" height="460" rx="20" fill="#fff5f5" stroke="#fca5a5" stroke-width="2.5"/>
+  <!-- Clean warm textbook background -->
+  <rect width="1200" height="560" fill="#fbf9f4"/>
+
+  <!-- ================= LEFT POT: DRY ================= -->
+  <g transform="translate(215, 0)">
+    <!-- Soft shadow -->
+    <ellipse cx="0" cy="462" rx="92" ry="14" fill="#e5dfd3"/>
+
     <!-- Glowing Red LED -->
-    <circle cx="170" cy="78" r="34" fill="#ef4444" opacity="0.24"/>
-    <circle cx="170" cy="78" r="22" fill="#ef4444" stroke="#991b1b" stroke-width="3"/>
-    <text x="170" y="130" text-anchor="middle" font-family="system-ui,sans-serif" font-size="20" font-weight="900" fill="#b91c1c">🔴 RED — DRY SOIL</text>
-    <!-- Pot + Dry Soil -->
-    <polygon points="85,260 255,260 232,410 108,410" fill="#c2410c" stroke="#7c2d12" stroke-width="3"/>
-    <ellipse cx="170" cy="260" rx="85" ry="18" fill="#d6b28d" stroke="#7c2d12" stroke-width="2.5"/>
-    <!-- Cracks -->
-    <path d="M120 258 L138 265 L155 256 M185 262 L205 255 L220 264" fill="none" stroke="#78350f" stroke-width="2"/>
-    <!-- Sensor -->
-    <rect x="152" y="162" width="36" height="104" rx="5" fill="#0f172a"/>
-    <line x1="170" y1="190" x2="170" y2="258" stroke="#eab308" stroke-width="3"/>
-    <text x="170" y="440" text-anchor="middle" font-family="system-ui,sans-serif" font-size="15" font-weight="700" fill="#7f1d1d">Needs Water Now</text>
+    <circle cx="0" cy="74" r="52" fill="url(#redGlow)"/>
+    <line x1="-8" y1="98" x2="-8" y2="128" stroke="#64748b" stroke-width="4" stroke-linecap="round"/>
+    <line x1="8" y1="98" x2="8" y2="128" stroke="#64748b" stroke-width="4" stroke-linecap="round"/>
+    <path d="M-18 92 V64 A18 18 0 0 1 18 64 V92 Z" fill="#ef4444" stroke="#991b1b" stroke-width="2.5"/>
+    <ellipse cx="-6" cy="64" rx="4" ry="8" fill="#fca5a5" opacity="0.7"/>
+    <rect x="-22" y="90" width="44" height="9" rx="3" fill="#dc2626" stroke="#991b1b" stroke-width="1.5"/>
+
+    <!-- Terracotta Flowerpot -->
+    <polygon points="-98,255 98,255 72,456 -72,456" fill="url(#potGrad)" stroke="#6d321c" stroke-width="3" stroke-linejoin="round"/>
+    <ellipse cx="0" cy="255" rx="108" ry="22" fill="url(#rimGrad)" stroke="#6d321c" stroke-width="3"/>
+    <ellipse cx="0" cy="252" rx="96" ry="16" fill="#d8b58b" stroke="#7c4a26" stroke-width="2"/>
+    <!-- Dry cracked soil texture -->
+    <path d="M-54 250 L-28 256 L-10 247 L16 258 L46 248 M-36 244 L-28 256 L-44 261 M16 244 L16 258 L32 262" fill="none" stroke="#855832" stroke-width="2" stroke-linecap="round"/>
+    <circle cx="-62" cy="253" r="2.5" fill="#9a6b42"/><circle cx="64" cy="254" r="3" fill="#9a6b42"/><circle cx="2" cy="249" r="2" fill="#9a6b42"/>
+
+    <!-- Capacitive Soil Sensor -->
+    <g transform="translate(-14, 152) rotate(5)">
+      <rect x="0" y="0" width="32" height="108" rx="5" fill="#1e293b" stroke="#0f172a" stroke-width="2"/>
+      <rect x="6" y="4" width="20" height="14" rx="2" fill="#e2e8f0"/>
+      <rect x="8" y="24" width="16" height="16" rx="2" fill="#334155"/>
+      <line x1="16" y1="46" x2="16" y2="100" stroke="#eab308" stroke-width="2.5"/>
+    </g>
+
+    <!-- Label -->
+    <text x="0" y="514" text-anchor="middle" font-family="system-ui,Segoe UI,sans-serif" font-size="26" font-weight="800" letter-spacing="0.06em" fill="#b91c1c">DRY</text>
   </g>
 
-  <!-- Panel 2: AVERAGE MOISTURE -> YELLOW -->
-  <g transform="translate(430, 110)">
-    <rect x="0" y="0" width="340" height="460" rx="20" fill="#fefce8" stroke="#fde047" stroke-width="2.5"/>
+  <!-- ================= CENTRE POT: AVERAGE ================= -->
+  <g transform="translate(600, 0)">
+    <ellipse cx="0" cy="462" rx="92" ry="14" fill="#e5dfd3"/>
+
     <!-- Glowing Yellow LED -->
-    <circle cx="170" cy="78" r="34" fill="#facc15" opacity="0.28"/>
-    <circle cx="170" cy="78" r="22" fill="#facc15" stroke="#a16207" stroke-width="3"/>
-    <text x="170" y="130" text-anchor="middle" font-family="system-ui,sans-serif" font-size="20" font-weight="900" fill="#a16207">🟡 YELLOW — AVERAGE</text>
-    <!-- Pot + Damp Soil -->
-    <polygon points="85,260 255,260 232,410 108,410" fill="#c2410c" stroke="#7c2d12" stroke-width="3"/>
-    <ellipse cx="170" cy="260" rx="85" ry="18" fill="#854d0e" stroke="#451a03" stroke-width="2.5"/>
-    <!-- Sensor -->
-    <rect x="152" y="162" width="36" height="104" rx="5" fill="#0f172a"/>
-    <line x1="170" y1="190" x2="170" y2="258" stroke="#eab308" stroke-width="3"/>
-    <text x="170" y="440" text-anchor="middle" font-family="system-ui,sans-serif" font-size="15" font-weight="700" fill="#854d0e">Moderate Moisture</text>
+    <circle cx="0" cy="74" r="52" fill="url(#yelGlow)"/>
+    <line x1="-8" y1="98" x2="-8" y2="128" stroke="#64748b" stroke-width="4" stroke-linecap="round"/>
+    <line x1="8" y1="98" x2="8" y2="128" stroke="#64748b" stroke-width="4" stroke-linecap="round"/>
+    <path d="M-18 92 V64 A18 18 0 0 1 18 64 V92 Z" fill="#facc15" stroke="#a16207" stroke-width="2.5"/>
+    <ellipse cx="-6" cy="64" rx="4" ry="8" fill="#fef08a" opacity="0.85"/>
+    <rect x="-22" y="90" width="44" height="9" rx="3" fill="#eab308" stroke="#a16207" stroke-width="1.5"/>
+
+    <!-- Terracotta Flowerpot -->
+    <polygon points="-98,255 98,255 72,456 -72,456" fill="url(#potGrad)" stroke="#6d321c" stroke-width="3" stroke-linejoin="round"/>
+    <ellipse cx="0" cy="255" rx="108" ry="22" fill="url(#rimGrad)" stroke="#6d321c" stroke-width="3"/>
+    <ellipse cx="0" cy="252" rx="96" ry="16" fill="#7c5230" stroke="#452712" stroke-width="2"/>
+    <!-- Damp soil granules -->
+    <circle cx="-55" cy="252" r="4" fill="#5b3a1e"/><circle cx="-25" cy="257" r="3" fill="#9a6b42"/>
+    <circle cx="38" cy="250" r="4.5" fill="#5b3a1e"/><circle cx="62" cy="255" r="3" fill="#9a6b42"/>
+    <circle cx="-68" cy="248" r="2.5" fill="#5b3a1e"/><circle cx="18" cy="259" r="3.5" fill="#5b3a1e"/>
+
+    <!-- Capacitive Soil Sensor -->
+    <g transform="translate(-14, 152) rotate(5)">
+      <rect x="0" y="0" width="32" height="108" rx="5" fill="#1e293b" stroke="#0f172a" stroke-width="2"/>
+      <rect x="6" y="4" width="20" height="14" rx="2" fill="#e2e8f0"/>
+      <rect x="8" y="24" width="16" height="16" rx="2" fill="#334155"/>
+      <line x1="16" y1="46" x2="16" y2="100" stroke="#eab308" stroke-width="2.5"/>
+    </g>
+
+    <text x="0" y="514" text-anchor="middle" font-family="system-ui,Segoe UI,sans-serif" font-size="26" font-weight="800" letter-spacing="0.06em" fill="#a16207">AVERAGE</text>
   </g>
 
-  <!-- Panel 3: GOOD MOISTURE -> GREEN -->
-  <g transform="translate(805, 110)">
-    <rect x="0" y="0" width="340" height="460" rx="20" fill="#f0fdf4" stroke="#86efac" stroke-width="2.5"/>
+  <!-- ================= RIGHT POT: GOOD ================= -->
+  <g transform="translate(985, 0)">
+    <ellipse cx="0" cy="462" rx="92" ry="14" fill="#e5dfd3"/>
+
     <!-- Glowing Green LED -->
-    <circle cx="170" cy="78" r="34" fill="#22c55e" opacity="0.25"/>
-    <circle cx="170" cy="78" r="22" fill="#22c55e" stroke="#166534" stroke-width="3"/>
-    <text x="170" y="130" text-anchor="middle" font-family="system-ui,sans-serif" font-size="20" font-weight="900" fill="#15803d">🟢 GREEN — GOOD</text>
-    <!-- Pot + Rich Moist Soil -->
-    <polygon points="85,260 255,260 232,410 108,410" fill="#c2410c" stroke="#7c2d12" stroke-width="3"/>
-    <ellipse cx="170" cy="260" rx="85" ry="18" fill="#451a03" stroke="#270e02" stroke-width="2.5"/>
-    <!-- Sensor + Water Drops -->
-    <rect x="152" y="162" width="36" height="104" rx="5" fill="#0f172a"/>
-    <line x1="170" y1="190" x2="170" y2="258" stroke="#eab308" stroke-width="3"/>
-    <circle cx="115" cy="256" r="4" fill="#38bdf8"/><circle cx="222" cy="260" r="4" fill="#38bdf8"/>
-    <text x="170" y="440" text-anchor="middle" font-family="system-ui,sans-serif" font-size="15" font-weight="700" fill="#166534">Healthy &amp; Hydrated</text>
+    <circle cx="0" cy="74" r="52" fill="url(#grnGlow)"/>
+    <line x1="-8" y1="98" x2="-8" y2="128" stroke="#64748b" stroke-width="4" stroke-linecap="round"/>
+    <line x1="8" y1="98" x2="8" y2="128" stroke="#64748b" stroke-width="4" stroke-linecap="round"/>
+    <path d="M-18 92 V64 A18 18 0 0 1 18 64 V92 Z" fill="#22c55e" stroke="#166534" stroke-width="2.5"/>
+    <ellipse cx="-6" cy="64" rx="4" ry="8" fill="#86efac" opacity="0.75"/>
+    <rect x="-22" y="90" width="44" height="9" rx="3" fill="#16a34a" stroke="#166534" stroke-width="1.5"/>
+
+    <!-- Terracotta Flowerpot -->
+    <polygon points="-98,255 98,255 72,456 -72,456" fill="url(#potGrad)" stroke="#6d321c" stroke-width="3" stroke-linejoin="round"/>
+    <ellipse cx="0" cy="255" rx="108" ry="22" fill="url(#rimGrad)" stroke="#6d321c" stroke-width="3"/>
+    <ellipse cx="0" cy="252" rx="96" ry="16" fill="#462915" stroke="#261408" stroke-width="2"/>
+    <!-- Rich moist soil + water droplets -->
+    <circle cx="-58" cy="253" r="4" fill="#2d190b"/><circle cx="48" cy="250" r="4.5" fill="#2d190b"/><circle cx="-22" cy="258" r="3.5" fill="#5a371f"/>
+    <path d="M-48 214 C-48 214, -56 226, -56 231 A8 8 0 0 0 -40 231 C-40 226, -48 214, -48 214 Z" fill="#38bdf8" stroke="#0284c7" stroke-width="1.5"/>
+    <path d="M52 218 C52 218, 45 228, 45 232 A7 7 0 0 0 59 232 C59 228, 52 218, 52 218 Z" fill="#38bdf8" stroke="#0284c7" stroke-width="1.5"/>
+
+    <!-- Capacitive Soil Sensor -->
+    <g transform="translate(-14, 152) rotate(5)">
+      <rect x="0" y="0" width="32" height="108" rx="5" fill="#1e293b" stroke="#0f172a" stroke-width="2"/>
+      <rect x="6" y="4" width="20" height="14" rx="2" fill="#e2e8f0"/>
+      <rect x="8" y="24" width="16" height="16" rx="2" fill="#334155"/>
+      <line x1="16" y1="46" x2="16" y2="100" stroke="#eab308" stroke-width="2.5"/>
+    </g>
+
+    <text x="0" y="514" text-anchor="middle" font-family="system-ui,Segoe UI,sans-serif" font-size="26" font-weight="800" letter-spacing="0.06em" fill="#15803d">GOOD</text>
   </g>
 </svg>
