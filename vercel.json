@@ -3,19 +3,8 @@
   "framework": null,
   "buildCommand": null,
   "outputDirectory": ".",
-  "cleanUrls": true,
   "rewrites": [
-    { "source": "/roadmap", "destination": "/index.html" },
-    { "source": "/components", "destination": "/index.html" },
-    { "source": "/components/:id", "destination": "/index.html" },
-    { "source": "/projects", "destination": "/index.html" },
-    { "source": "/project/:id", "destination": "/index.html" },
-    { "source": "/stage/:n", "destination": "/index.html" },
-    { "source": "/lesson/:id", "destination": "/index.html" },
-    { "source": "/piano", "destination": "/index.html" },
-    { "source": "/code", "destination": "/index.html" },
-    { "source": "/fix", "destination": "/index.html" },
-    { "source": "/badges", "destination": "/index.html" }
+    { "source": "/(.*)", "destination": "/index.html" }
   ],
   "headers": [
     {
