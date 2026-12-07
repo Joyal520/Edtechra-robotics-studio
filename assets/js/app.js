@@ -71,24 +71,82 @@
     return esc(text).replace(/`([^`]+)`/g, "<code>$1</code>");
   }
 
-  function imgTag(id, cls = "", altOverride = "") {
+  const CANONICAL_ORIGIN = "https://edtechra-robotics.vercel.app";
+  const USE_CLEAN_URLS = location.protocol !== "file:";
+
+  function appHref(routePath) {
+    const clean = "/" + String(routePath || "").replace(/^\/+/, "");
+    return USE_CLEAN_URLS ? clean : "#" + clean;
+  }
+
+  function navigateTo(routePath) {
+    const clean = "/" + String(routePath || "").replace(/^\/+/, "");
+    if (USE_CLEAN_URLS) {
+      if (location.pathname !== clean) history.pushState(null, "", clean);
+      route();
+    } else {
+      location.hash = "#" + clean;
+    }
+  }
+
+  function setPageSEO({ title, description, path, ogImage, breadcrumbs }) {
+    const cleanPath = "/" + String(path || "").replace(/^\/+/, "");
+    const canonical = CANONICAL_ORIGIN + (cleanPath === "/" ? "/" : cleanPath);
+    document.title = title;
+
+    const setMeta = (sel, val) => { const el = document.querySelector(sel); if (el && val) el.setAttribute("content", val); };
+    setMeta('meta[name="description"]', description);
+    setMeta('meta[property="og:title"]', title);
+    setMeta('meta[property="og:description"]', description);
+    setMeta('meta[property="og:url"]', canonical);
+    setMeta('meta[name="twitter:title"]', title);
+    setMeta('meta[name="twitter:description"]', description);
+
+    if (ogImage) {
+      const imgUrl = ogImage.startsWith("http") ? ogImage : CANONICAL_ORIGIN + "/" + ogImage.replace(/^\/+/, "");
+      setMeta('meta[property="og:image"]', imgUrl);
+      setMeta('meta[name="twitter:image"]', imgUrl);
+    }
+
+    const canonEl = document.querySelector('link[rel="canonical"]');
+    if (canonEl) canonEl.setAttribute("href", canonical);
+
+    const ldEl = document.getElementById("ld-breadcrumb");
+    if (ldEl && breadcrumbs && breadcrumbs.length) {
+      ldEl.textContent = JSON.stringify({
+        "@context": "https://schema.org",
+        "@type": "BreadcrumbList",
+        "itemListElement": breadcrumbs.map((b, i) => ({
+          "@type": "ListItem",
+          "position": i + 1,
+          "name": b[0],
+          "item": CANONICAL_ORIGIN + (b[1] === "/" ? "/" : b[1])
+        }))
+      });
+    }
+  }
+
+  function imgTag(id, cls = "", altOverride = "", eager = false) {
     const a = window.getAsset(id);
     if (!a) return `<div class="warn">Illustration "${esc(id)}" not found.</div>`;
     const alt = esc(altOverride || a.alt || a.title || id);
-    return `<img class="${cls}" src="${a.path}" alt="${alt}" loading="lazy" decoding="async" data-title="${esc(a.title || a.alt || "")}">`;
+    const loadAttrs = eager ? 'loading="eager" fetchpriority="high" decoding="async"' : 'loading="lazy" decoding="async"';
+    const srcPath = (USE_CLEAN_URLS && !a.path.startsWith("data:") && !a.path.startsWith("/")) ? "/" + a.path : a.path;
+    return `<img class="${cls}" src="${srcPath}" alt="${alt}" ${loadAttrs} data-title="${esc(a.title || a.alt || "")}">`;
   }
 
-  function diagramStage(id, titleOverride = "", caption = "") {
+  function diagramStage(id, titleOverride = "", caption = "", eager = false) {
     const a = window.getAsset(id);
     if (!a) return `<div class="warn">Diagram "${esc(id)}" not found.</div>`;
     const title = titleOverride || a.title || a.alt || "";
+    const srcPath = (USE_CLEAN_URLS && !a.path.startsWith("data:") && !a.path.startsWith("/")) ? "/" + a.path : a.path;
     return `<div class="diagram-stage">
       <div class="diagram-stage-head">
         <h3 class="diagram-stage-title">${esc(title)}</h3>
-        <button class="zoom-btn" type="button" data-zoom-src="${a.path}" data-zoom-title="${esc(title)}">🔍 Full Screen</button>
+        <button class="zoom-btn" type="button" data-zoom-src="${srcPath}" data-zoom-title="${esc(title)}">🔍 Full Screen</button>
       </div>
       <div class="diagram-canvas">
-        ${imgTag(id, "big", title)}
+        ${imgTag(id, "big", title, eager)}
       </div>
       ${caption ? `<p class="diagram-stage-caption">${renderInlineCode(caption)}</p>` : ""}
     </div>`;
@@ -363,6 +421,12 @@
   }
 
   function renderInteractivePianoStudio() {
+    setPageSEO({
+      title: "ESP32 Interactive Mini Piano – Play Music Over USB | EdTechra Robotics",
+      description: "Connect your ESP32 DevKit V1 and passive buzzer (GPIO 18) via USB Web Serial and play musical notes, octaves, and melodies live.",
+      path: "/piano",
+      breadcrumbs: [["Home", "/"], ["Projects", "/projects"], ["Mini Piano", "/project/mini-piano"], ["Interactive Piano", "/piano"]]
+    });
     if (typeof window.mountInteractivePiano === "function") {
       window.mountInteractivePiano(app);
     } else {
@@ -399,7 +463,7 @@
         <p>${renderInlineCode(proj.explain)}</p>
         <p><b>Goal:</b> ${renderInlineCode(proj.objective)}</p>
         <div class="diagram-stack">
-          ${diagramStage("soil-moisture-traffic-light", "Soil Moisture Traffic Light System")}
+          ${diagramStage("soil-moisture-traffic-light", "Soil Moisture Traffic Light System", "", true)}
           ${diagramStage("soil-traffic-conditions", "Three Soil Conditions — Dry, Average, Good")}
         </div>
       </section>
@@ -696,7 +760,7 @@
         <div class="sec-head"><span class="sec-badge">Step 1</span><h2>Discover</h2></div>
         <p>${renderInlineCode(proj.explain)}</p>
         <p><b>Goal:</b> ${renderInlineCode(proj.objective)}</p>
-        ${diagramStage(proj.img, proj.name)}
+        ${diagramStage(proj.img, proj.name, "", true)}
       </section>
 
       <section class="sec" id="s2">
@@ -821,6 +885,12 @@
   }
 
   function renderDashboard() {
+    setPageSEO({
+      title: "EdTechra Robotics – Learn Electronics, ESP32 & Robotics",
+      description: "Learn electronics and robotics from scratch. Explore ESP32 programming, circuit building, sensors, automation and hands-on robotics projects with visual guidance.",
+      path: "/",
+      breadcrumbs: [["Home", "/"]]
+    });
     const doneCount = ALL_LESSONS.filter(l => Progress.isLessonDone(l.id)).length;
     const projDone = PROJECT_LIST.filter(p => Progress.isProjDone(p.id)).length;
     const next = ALL_LESSONS.find(l => !Progress.isLessonDone(l.id)) || ALL_LESSONS[0];
@@ -829,9 +899,9 @@
     app.innerHTML = `
       <div class="hero">
         <div>
-          <span class="pill">EDTECHRA ELECTRONICS ACADEMY</span>
+          <span class="pill">EDTECHRA ROBOTICS · ELECTRONICS FOR BEGINNERS</span>
           <h1 style="margin-top:10px">Learn Electronics. Build Circuits. Create Intelligence.</h1>
-          <p class="mut">Beginner-friendly visual guides with verified breadboard diagrams, schematics, and ESP32 Arduino code.</p>
+          <p class="mut">Beginner electronics projects, Arduino and ESP32 tutorials, verified breadboard diagrams, and robotics for students.</p>
           <div class="hero-stats">
             <span class="pill">${doneCount} / ${ALL_LESSONS.length} Lessons (${pct}%)</span>
             <span class="pill">${projDone} / ${PROJECT_LIST.length} Projects Built</span>
@@ -839,15 +909,15 @@
           </div>
           <div class="row">
             <a class="btn" href="#/lesson/${next.id}">${doneCount ? "Continue" : "Start Learning"}: ${esc(next.title)}</a>
-            <a class="btn alt" href="#/projects">Browse 34 Projects</a>
+            <a class="btn alt" href="#/projects">Browse ${PROJECT_LIST.length} ESP32 Projects</a>
             <a class="btn alt" href="#/fix">Pinouts &amp; Safety</a>
           </div>
         </div>
-        ${imgTag(next.img)}
+        ${imgTag(next.img, "", next.title, true)}
       </div>
 
       <div class="between" style="margin-bottom:12px">
-        <h2>10-Stage Learning Roadmap</h2>
+        <h2>10-Stage Electronics &amp; ESP32 Learning Roadmap</h2>
         <a class="crumb" style="margin:0" href="#/roadmap">View full roadmap →</a>
       </div>
       <div class="grid">${STAGES.map(stageCard).join("")}</div>
@@ -855,10 +925,16 @@
   }
 
   function renderRoadmap() {
+    setPageSEO({
+      title: "Electronics Learning Roadmap (10 Stages) | EdTechra Robotics",
+      description: "Step-by-step electronics for beginners and Arduino & ESP32 tutorials across 10 structured stages from basic LEDs to autonomous robotics.",
+      path: "/roadmap",
+      breadcrumbs: [["Home", "/"], ["Learning Roadmap", "/roadmap"]]
+    });
     const doneCount = ALL_LESSONS.filter(l => Progress.isLessonDone(l.id)).length;
     app.innerHTML = `
-      <h1>Learning Roadmap</h1>
-      <p class="mut">All 10 stages are open so you can learn step-by-step or jump straight to any lab. Progress: <b>${doneCount} of ${ALL_LESSONS.length}</b> lessons complete.</p>
+      <h1>Electronics &amp; Robotics Learning Roadmap</h1>
+      <p class="mut">Master electronics for beginners, learn ESP32 programming, and build smart home automation and robotics for students across 10 open stages. Progress: <b>${doneCount} of ${ALL_LESSONS.length}</b> lessons complete.</p>
       <div class="grid">${STAGES.map(stageCard).join("")}</div>
     `;
   }
@@ -866,6 +942,12 @@
   function renderStage(n) {
     const s = STAGES[n - 1];
     if (!s) return (app.innerHTML = `<p>Stage not found. <a href="#/roadmap">Back to Roadmap</a></p>`);
+    setPageSEO({
+      title: `Stage ${String(s.n).padStart(2, "0")}: ${s.title} | EdTechra Robotics`,
+      description: `${s.desc} Visual beginner electronics and ESP32 tutorials with circuit diagrams and step-by-step wiring.`,
+      path: `/stage/${s.n}`,
+      breadcrumbs: [["Home", "/"], ["Roadmap", "/roadmap"], [`Stage ${s.n}: ${s.title}`, `/stage/${s.n}`]]
+    });
     const done = stageDoneCount(s);
     const prevStage = n > 1 ? `<a class="btn alt sm" href="#/stage/${n - 1}">‹ Stage ${n - 1}</a>` : "";
     const nextStage = n < STAGES.length ? `<a class="btn alt sm" href="#/stage/${n + 1}">Stage ${n + 1} ›</a>` : "";
@@ -903,6 +985,12 @@
     const idx = ALL_LESSONS.findIndex(x => x.id === id);
     if (idx === -1) return (app.innerHTML = `<p>Lesson not found. <a href="#/roadmap">Back to Roadmap</a></p>`);
     const l = ALL_LESSONS[idx];
+    setPageSEO({
+      title: `${l.title} – Stage ${l.stage} Tutorial | EdTechra Robotics`,
+      description: l.explain || `Step-by-step beginner electronics tutorial: ${l.title} with visual circuit diagrams and ESP32 guidance.`,
+      path: `/lesson/${l.id}`,
+      breadcrumbs: [["Home", "/"], [`Stage ${l.stage}: ${l.stageTitle}`, `/stage/${l.stage}`], [l.title, `/lesson/${l.id}`]]
+    });
     const prev = ALL_LESSONS[idx - 1];
     const next = ALL_LESSONS[idx + 1];
     const isDone = Progress.isLessonDone(l.id);
@@ -1021,6 +1109,12 @@
     if (compId) {
       const c = COMPS.find(x => x.id === compId) || COMPS[+compId];
       if (!c) return (app.innerHTML = `<p>Component not found. <a href="#/components">Back to Components</a></p>`);
+      setPageSEO({
+        title: `${c.name} Pinout & Beginner Guide | EdTechra Robotics`,
+        description: `${c.does} ${c.works} Safe wiring and ESP32 projects using ${c.name}.`,
+        path: `/components/${c.id}`,
+        breadcrumbs: [["Home", "/"], ["Components", "/components"], [c.name, `/components/${c.id}`]]
+      });
       Progress.markSeenComp(c.name);
       const related = (c.projects || []).map(pid => PROJECTS[pid]).filter(Boolean);
       app.innerHTML = `
@@ -1048,6 +1142,12 @@
 
     const cats = ["All", ...new Set(COMPS.map(c => c.cat))];
     const list = activeCompCat === "All" ? COMPS : COMPS.filter(c => c.cat === activeCompCat);
+    setPageSEO({
+      title: "Electronic Component Explorer – Pins, Resistors & Sensors | EdTechra Robotics",
+      description: "Explore essential electronics components for beginners: LEDs, resistors, ESP32 DevKit V1, soil moisture sensors, ultrasonic HC-SR04, relays, and L298N motor drivers.",
+      path: "/components",
+      breadcrumbs: [["Home", "/"], ["Component Explorer", "/components"]]
+    });
 
     app.innerHTML = `
       <h1>Component Explorer</h1>
@@ -1084,6 +1184,12 @@
   function renderProjects() {
     const cats = ["All", ...new Set(PROJECT_LIST.map(p => p.cat))];
     const list = activeProjCat === "All" ? PROJECT_LIST : PROJECT_LIST.filter(p => p.cat === activeProjCat);
+    setPageSEO({
+      title: "ESP32 & Beginner Electronics Projects (35 Visual Guides) | EdTechra Robotics",
+      description: "Explore 35 beginner electronics projects & ESP32 projects: LED circuit projects, buzzer & mini piano, soil moisture sensor projects, smart home automation, and robotics for students.",
+      path: "/projects",
+      breadcrumbs: [["Home", "/"], ["Projects", "/projects"]]
+    });
 
     app.innerHTML = `
       <h1>Project Library</h1>
@@ -1118,6 +1224,14 @@
   function renderProjectDetail(id) {
     const p = PROJECTS[id];
     if (!p) return (app.innerHTML = `<p>Project not found. <a href="#/projects">Back to Projects</a></p>`);
+    const a = window.getAsset(p.img);
+    setPageSEO({
+      title: `${p.name} – ESP32 & Electronics Project | EdTechra Robotics`,
+      description: `${p.explain} Complete ${p.cat.toLowerCase()} project with breadboard wiring diagram, components list, and verified ESP32 Arduino code.`,
+      path: `/project/${p.id}`,
+      ogImage: (a && !a.path.startsWith("data:")) ? a.path : undefined,
+      breadcrumbs: [["Home", "/"], ["Projects", "/projects"], [p.name, `/project/${p.id}`]]
+    });
     const isDone = Progress.isProjDone(p.id);
     const idx = PROJECT_LIST.findIndex(x => x.id === p.id);
     const nextP = PROJECT_LIST[idx + 1];
@@ -1148,6 +1262,12 @@
   // =========================================================================
   let activeCodeCat = "All";
   function renderCodeLibrary() {
+    setPageSEO({
+      title: "ESP32 Arduino Code Library – 31 Verified Sketches | EdTechra Robotics",
+      description: "Copy or download verified Arduino and ESP32 tutorials and sketches for LEDs, buzzers, sensors, relays, smart automation, and robotics.",
+      path: "/code",
+      breadcrumbs: [["Home", "/"], ["Code Library", "/code"]]
+    });
     const espProjects = [PROJECTS["first-led"], ...PROJECT_LIST.filter(p => p.esp32 && p.code)];
     const cats = ["All", ...new Set(espProjects.map(p => p.cat))];
     const list = activeCodeCat === "All" ? espProjects : espProjects.filter(p => p.cat === activeCodeCat);
@@ -1187,6 +1307,12 @@
   // HELP, TROUBLESHOOTING, REFERENCE & SAFETY HUB
   // =========================================================================
   function renderHelpAndReference() {
+    setPageSEO({
+      title: "ESP32 Pinouts, Safety Guides & Troubleshooting | EdTechra Robotics",
+      description: "Master 30-pin ESP32 DevKit V1 pinouts, breadboard layout, low-voltage safety rules, and beginner circuit troubleshooting.",
+      path: "/fix",
+      breadcrumbs: [["Home", "/"], ["Pinouts & Help", "/fix"]]
+    });
     app.innerHTML = `
       <h1>Help, Pinouts &amp; Safety Centre</h1>
       <p class="mut">Quickly fix common circuit issues or zoom into our master ESP32 pinouts, breadboard layout, and safety guides.</p>
@@ -1223,6 +1349,12 @@
   // ACHIEVEMENTS / BADGES
   // =========================================================================
   function renderBadges() {
+    setPageSEO({
+      title: "Learning Achievements & Badges | EdTechra Robotics",
+      description: "Track your electronics and robotics learning milestones and unlock academy badges.",
+      path: "/badges",
+      breadcrumbs: [["Home", "/"], ["Badges", "/badges"]]
+    });
     const p = Progress.get();
     const badges = [
       ["Electronics Explorer", "Complete your first lesson", p.done.length > 0],
@@ -1322,21 +1454,22 @@
   // =========================================================================
   function updateActiveNav(seg) {
     const map = {
-      "": "#/",
-      roadmap: "#/roadmap",
-      stage: "#/roadmap",
-      lesson: "#/roadmap",
-      components: "#/components",
-      projects: "#/projects",
-      project: "#/projects",
-      piano: "#/projects",
-      code: "#/code",
-      fix: "#/fix",
-      badges: "#/badges"
+      "": "/",
+      roadmap: "/roadmap",
+      stage: "/roadmap",
+      lesson: "/roadmap",
+      components: "/components",
+      projects: "/projects",
+      project: "/projects",
+      piano: "/projects",
+      code: "/code",
+      fix: "/fix",
+      badges: "/badges"
     };
-    const target = map[seg] || "#/";
+    const target = map[seg] || "/";
     document.querySelectorAll("header nav a").forEach(a => {
-      a.classList.toggle("active", a.getAttribute("href") === target);
+      const href = (a.getAttribute("href") || "").replace(/^#/, "");
+      a.classList.toggle("active", href === target);
     });
   }
 
@@ -1344,7 +1477,18 @@
     if (typeof window.unmountInteractivePiano === "function") {
       window.unmountInteractivePiano();
     }
-    const parts = (location.hash.replace(/^#\/?/, "") || "").split("/");
+    let raw = "";
+    if (USE_CLEAN_URLS) {
+      if (location.hash && location.hash.startsWith("#/")) {
+        const clean = "/" + location.hash.slice(2).replace(/^\/+/, "");
+        history.replaceState(null, "", clean);
+      }
+      raw = location.pathname.replace(/^\/+|\/+$/g, "");
+      if (raw === "index.html" || raw === "EdTechra Electronics Academy.html") raw = "";
+    } else {
+      raw = (location.hash.replace(/^#\/?/, "") || "");
+    }
+    const parts = raw.split("/");
     const head = parts[0] || "";
     updateActiveNav(head);
     window.scrollTo(0, 0);
@@ -1362,9 +1506,33 @@
     else if (head === "badges") renderBadges();
     else renderDashboard();
 
+    // Rewrite internal #/ links to clean URLs when running on HTTP/HTTPS
+    if (USE_CLEAN_URLS) {
+      app.querySelectorAll('a[href^="#/"]').forEach(a => {
+        const clean = "/" + a.getAttribute("href").slice(2).replace(/^\/+/, "");
+        a.setAttribute("href", clean);
+      });
+    }
+
     app.focus({ preventScroll: true });
   }
 
+  document.addEventListener("click", e => {
+    if (!USE_CLEAN_URLS) return;
+    const link = e.target.closest("a[href]");
+    if (!link) return;
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || link.target === "_blank") return;
+    const href = link.getAttribute("href") || "";
+    if (href.startsWith("/") && !href.startsWith("/apps/") && !href.startsWith("/assets/")) {
+      e.preventDefault();
+      navigateTo(href);
+    } else if (href.startsWith("#/")) {
+      e.preventDefault();
+      navigateTo(href.slice(1));
+    }
+  });
+
+  window.addEventListener("popstate", route);
   window.addEventListener("hashchange", route);
   route();
 })();

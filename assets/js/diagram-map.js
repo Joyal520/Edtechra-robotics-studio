@@ -307,7 +307,7 @@ window.DIAGRAM_ASSETS = {
   },
   "soil-moisture-traffic-light": {
     "path": "assets/diagrams/soil-traffic/soil-moisture-traffic-light.png",
-    "alt": "Soil Moisture Traffic Light System — Plant, Capacitive Soil Sensor, ESP32, and Red/Yellow/Green LEDs",
+    "alt": "ESP32 soil moisture sensor connected to red, yellow and green LED indicators.",
     "title": "Soil Moisture Traffic Light System",
     "pins": "Soil AO -> GPIO 34; Red -> GPIO 25; Yellow -> GPIO 26; Green -> GPIO 27",
     "kind": "reference"
