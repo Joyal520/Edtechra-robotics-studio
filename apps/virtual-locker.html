@@ -1,0 +1,970 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Morse Code: Crack the Secret Locker | EdTechra Electronics Academy</title>
+  <style>
+    :root {
+      --bg-deep: #040914;
+      --bg-navy: #081226;
+      --bg-panel: #0c1a33;
+      --bg-panel-alt: #102242;
+      --border-subtle: rgba(56, 189, 248, 0.18);
+      --border-glow: rgba(56, 189, 248, 0.55);
+      --cyan: #38bdf8;
+      --blue: #0ea5e9;
+      --blue-bright: #60a5fa;
+      --green: #10b981;
+      --green-bright: #34d399;
+      --red: #f43f5e;
+      --amber: #f59e0b;
+      --text-main: #e2e8f0;
+      --text-muted: #94a3b8;
+      --text-dim: #64748b;
+      --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      --font-mono: 'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      min-height: 100%;
+      background-color: var(--bg-deep);
+      color: var(--text-main);
+      font-family: var(--font-sans);
+      line-height: 1.5;
+      overflow-x: hidden;
+    }
+
+    body {
+      background-image:
+        radial-gradient(circle at 18% 12%, rgba(14, 165, 233, 0.14), transparent 42%),
+        radial-gradient(circle at 82% 85%, rgba(16, 185, 129, 0.12), transparent 44%),
+        linear-gradient(rgba(56, 189, 248, 0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(56, 189, 248, 0.03) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 36px 36px, 36px 36px;
+    }
+
+    .topbar { position: sticky; top: 0; z-index: 40; background: rgba(4, 9, 20, 0.88); backdrop-filter: blur(14px); border-bottom: 1px solid var(--border-subtle); }
+    .topbar-inner { max-width: 1240px; margin: 0 auto; padding: 0.75rem 1.25rem; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; }
+    .brand { display: flex; align-items: center; gap: 0.75rem; }
+    .brand-icon { width: 40px; height: 40px; border-radius: 10px; background: linear-gradient(135deg, rgba(14, 165, 233, 0.25), rgba(16, 185, 129, 0.2)); border: 1px solid var(--border-glow); display: flex; align-items: center; justify-content: center; box-shadow: 0 0 18px rgba(14, 165, 233, 0.25); flex-shrink: 0; }
+    .brand-academy { font-size: 0.7rem; letter-spacing: 0.16em; text-transform: uppercase; color: var(--cyan); font-weight: 700; }
+    .brand-title { font-size: 1.02rem; font-weight: 800; letter-spacing: 0.03em; color: #f8fafc; }
+    .brand-tagline { font-size: 0.75rem; color: var(--green-bright); font-family: var(--font-mono); }
+
+    .nav-tabs { display: flex; gap: 0.35rem; background: rgba(12, 26, 51, 0.9); padding: 0.25rem; border-radius: 10px; border: 1px solid var(--border-subtle); }
+    .nav-tab { background: transparent; color: var(--text-muted); border: none; padding: 0.45rem 0.9rem; border-radius: 7px; font-size: 0.84rem; font-weight: 600; cursor: pointer; transition: all 0.2s ease; display: inline-flex; align-items: center; gap: 0.4rem; white-space: nowrap; }
+    .nav-tab:hover { color: #f8fafc; background: rgba(56, 189, 248, 0.08); }
+    .nav-tab.active { color: #04101f; background: linear-gradient(135deg, var(--cyan), var(--green-bright)); box-shadow: 0 0 16px rgba(56, 189, 248, 0.35); }
+
+    .hw-bar-wrap { max-width: 1240px; margin: 1rem auto 0; padding: 0 1.25rem; }
+    .hw-bar { background: linear-gradient(90deg, rgba(12, 26, 51, 0.95), rgba(8, 18, 38, 0.95)); border: 1px solid var(--border-subtle); border-radius: 14px; padding: 0.8rem 1.1rem; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.85rem; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35); }
+    .status-group { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; }
+    .status-pill { display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.38rem 0.8rem; border-radius: 999px; font-size: 0.78rem; font-weight: 600; font-family: var(--font-mono); border: 1px solid rgba(148, 163, 184, 0.25); background: rgba(15, 23, 42, 0.85); }
+    .status-pill .label { color: var(--text-dim); text-transform: uppercase; font-size: 0.68rem; letter-spacing: 0.08em; }
+    .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--text-dim); flex-shrink: 0; }
+    .dot.connected { background: var(--green-bright); box-shadow: 0 0 10px var(--green-bright); }
+    .dot.connecting { background: var(--amber); box-shadow: 0 0 10px var(--amber); animation: pulse 1s infinite; }
+    .dot.error { background: var(--red); box-shadow: 0 0 10px var(--red); }
+    .dot.active-game { background: var(--cyan); box-shadow: 0 0 10px var(--cyan); animation: pulse 1.4s infinite; }
+    .hw-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.55rem; }
+
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 0.45rem; padding: 0.55rem 1rem; border-radius: 9px; font-size: 0.85rem; font-weight: 600; cursor: pointer; border: 1px solid transparent; transition: all 0.18s ease; font-family: var(--font-sans); }
+    .btn:disabled { opacity: 0.42; cursor: not-allowed; transform: none !important; box-shadow: none !important; }
+    .btn-primary { background: linear-gradient(135deg, #0284c7, #0ea5e9); color: #fff; border-color: rgba(56, 189, 248, 0.5); box-shadow: 0 0 16px rgba(14, 165, 233, 0.28); }
+    .btn-primary:hover:not(:disabled) { filter: brightness(1.12); transform: translateY(-1px); }
+    .btn-success { background: linear-gradient(135deg, #059669, #10b981); color: #fff; border-color: rgba(52, 211, 153, 0.5); box-shadow: 0 0 18px rgba(16, 185, 129, 0.3); }
+    .btn-success:hover:not(:disabled) { filter: brightness(1.1); transform: translateY(-1px); }
+    .btn-outline { background: rgba(15, 29, 58, 0.85); color: var(--cyan); border-color: rgba(56, 189, 248, 0.35); }
+    .btn-outline:hover:not(:disabled) { background: rgba(56, 189, 248, 0.14); border-color: var(--cyan); }
+    .btn-danger { background: rgba(244, 63, 94, 0.14); color: #fda4af; border-color: rgba(244, 63, 94, 0.4); }
+    .btn-danger:hover:not(:disabled) { background: rgba(244, 63, 94, 0.26); color: #fff; }
+    .btn-ghost { background: transparent; color: var(--text-muted); border-color: rgba(148, 163, 184, 0.22); }
+    .btn-ghost:hover:not(:disabled) { color: #fff; border-color: rgba(148, 163, 184, 0.45); }
+
+    .main { max-width: 1240px; margin: 1.1rem auto 2.5rem; padding: 0 1.25rem; }
+    .view { display: none; }
+    .view.active { display: block; animation: fadeIn 0.25s ease; }
+
+    .panel { background: linear-gradient(180deg, rgba(12, 26, 51, 0.94), rgba(7, 16, 34, 0.96)); border: 1px solid var(--border-subtle); border-radius: 16px; padding: 1.35rem; box-shadow: 0 14px 36px rgba(0, 0, 0, 0.4); }
+    .panel-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; margin-bottom: 1rem; }
+    .panel-title { font-size: 1rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: #f8fafc; display: flex; align-items: center; gap: 0.5rem; }
+
+    .mode-bar { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.75rem; margin-bottom: 1.1rem; }
+    .mode-card { background: rgba(9, 20, 42, 0.9); border: 1px solid var(--border-subtle); border-radius: 12px; padding: 0.8rem 0.95rem; cursor: pointer; text-align: left; transition: all 0.2s ease; color: var(--text-main); }
+    .mode-card:hover { border-color: rgba(56, 189, 248, 0.45); background: rgba(14, 30, 61, 0.95); }
+    .mode-card.selected { border-color: var(--cyan); background: linear-gradient(135deg, rgba(14, 165, 233, 0.16), rgba(16, 185, 129, 0.1)); box-shadow: 0 0 22px rgba(14, 165, 233, 0.2); }
+    .mode-card-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.25rem; }
+    .mode-name { font-weight: 700; font-size: 0.92rem; }
+    .mode-badge { font-size: 0.68rem; font-family: var(--font-mono); padding: 0.14rem 0.45rem; border-radius: 999px; background: rgba(56, 189, 248, 0.14); color: var(--cyan); }
+    .mode-desc { font-size: 0.78rem; color: var(--text-muted); }
+
+    .expert-options { display: none; align-items: center; flex-wrap: wrap; gap: 1rem; padding: 0.7rem 1rem; margin-bottom: 1.1rem; border-radius: 11px; background: rgba(245, 158, 11, 0.08); border: 1px solid rgba(245, 158, 11, 0.3); font-size: 0.83rem; }
+    .expert-options.visible { display: flex; }
+    .toggle-label { display: inline-flex; align-items: center; gap: 0.45rem; cursor: pointer; color: #fde68a; font-weight: 600; }
+    .select-dark { background: #071124; color: #f8fafc; border: 1px solid rgba(56, 189, 248, 0.35); border-radius: 7px; padding: 0.3rem 0.6rem; font-size: 0.82rem; font-family: var(--font-mono); }
+
+    .locker-grid { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr); gap: 1.25rem; align-items: start; }
+    .vault-stage { position: relative; display: flex; flex-direction: column; align-items: center; padding: 1.4rem 1rem 1.2rem; border-radius: 14px; background: radial-gradient(circle at 50% 42%, rgba(14, 165, 233, 0.16), rgba(4, 9, 20, 0.92) 72%); border: 1px solid rgba(56, 189, 248, 0.22); overflow: hidden; transition: border-color 0.4s ease, box-shadow 0.4s ease; }
+    .vault-stage.unlocked { background: radial-gradient(circle at 50% 42%, rgba(16, 185, 129, 0.24), rgba(4, 15, 22, 0.95) 72%); border-color: rgba(52, 211, 153, 0.65); box-shadow: 0 0 38px rgba(16, 185, 129, 0.25); }
+    .vault-stage.error-flash { border-color: rgba(244, 63, 94, 0.75); box-shadow: 0 0 28px rgba(244, 63, 94, 0.28); }
+    .vault-svg { width: 100%; max-width: 310px; height: auto; display: block; filter: drop-shadow(0 0 20px rgba(14, 165, 233, 0.25)); transition: filter 0.4s ease; }
+    .vault-stage.unlocked .vault-svg { filter: drop-shadow(0 0 26px rgba(16, 185, 129, 0.5)); }
+    .vault-ring-outer { transform-origin: 160px 160px; transition: transform 0.8s cubic-bezier(0.22, 1, 0.36, 1); }
+    .vault-ring-inner { transform-origin: 160px 160px; transition: transform 1s cubic-bezier(0.22, 1, 0.36, 1); }
+    .vault-stage.transmitting .vault-ring-outer { animation: spinSlow 6s linear infinite; }
+    .vault-stage.unlocked .vault-ring-outer { transform: rotate(90deg); }
+    .vault-stage.unlocked .vault-ring-inner { transform: rotate(-135deg); }
+    .vault-bolt { transition: transform 0.65s cubic-bezier(0.34, 1.56, 0.64, 1); }
+    .vault-stage.unlocked .bolt-top { transform: translateY(-22px); }
+    .vault-stage.unlocked .bolt-bottom { transform: translateY(22px); }
+    .vault-stage.unlocked .bolt-left { transform: translateX(-22px); }
+    .vault-stage.unlocked .bolt-right { transform: translateX(22px); }
+
+    .vault-hud-row { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.75rem; font-family: var(--font-mono); font-size: 0.76rem; }
+    .hud-chip { padding: 0.28rem 0.65rem; border-radius: 7px; background: rgba(4, 9, 20, 0.78); border: 1px solid rgba(56, 189, 248, 0.25); color: var(--cyan); }
+    .hud-chip.warn { color: #fde68a; border-color: rgba(245, 158, 11, 0.45); }
+    .hud-chip.danger { color: #fda4af; border-color: rgba(244, 63, 94, 0.5); }
+
+    .progress-steps { width: 100%; display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.5rem; margin-top: 1rem; }
+    .step-node { background: rgba(6, 15, 32, 0.9); border: 1px solid rgba(148, 163, 184, 0.2); border-radius: 10px; padding: 0.5rem 0.4rem; text-align: center; transition: all 0.25s ease; }
+    .step-node .step-label { font-size: 0.66rem; font-family: var(--font-mono); letter-spacing: 0.08em; color: var(--text-dim); text-transform: uppercase; }
+    .step-node .step-state { font-size: 0.76rem; font-weight: 700; color: var(--text-muted); margin-top: 0.15rem; }
+    .step-node.active { border-color: var(--cyan); background: rgba(14, 165, 233, 0.15); box-shadow: 0 0 16px rgba(14, 165, 233, 0.22); }
+    .step-node.active .step-label, .step-node.active .step-state { color: var(--cyan); }
+    .step-node.solved { border-color: var(--green); background: rgba(16, 185, 129, 0.16); box-shadow: 0 0 16px rgba(16, 185, 129, 0.22); }
+    .step-node.solved .step-label, .step-node.solved .step-state { color: var(--green-bright); }
+
+    .hint-box { width: 100%; margin-top: 0.95rem; padding: 0.8rem 1rem; border-radius: 11px; background: rgba(14, 165, 233, 0.09); border: 1px dashed rgba(56, 189, 248, 0.4); display: none; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; }
+    .hint-box.visible { display: flex; }
+    .hint-pattern { font-family: var(--font-mono); font-size: 1.35rem; letter-spacing: 0.25em; font-weight: 800; color: var(--cyan); text-shadow: 0 0 12px rgba(56, 189, 248, 0.5); }
+
+    .pin-display { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.75rem; margin-bottom: 1rem; }
+    .pin-slot { aspect-ratio: 1 / 1.05; max-height: 92px; background: #040b18; border: 2px solid rgba(56, 189, 248, 0.24); border-radius: 14px; display: flex; flex-direction: column; align-items: center; justify-content: center; font-family: var(--font-mono); font-size: 2.3rem; font-weight: 800; color: var(--text-dim); position: relative; transition: all 0.22s ease; box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.7); }
+    .pin-slot .slot-idx { position: absolute; top: 6px; left: 9px; font-size: 0.62rem; color: var(--text-dim); font-weight: 600; }
+    .pin-slot.active { border-color: var(--cyan); color: var(--cyan); box-shadow: inset 0 0 22px rgba(14, 165, 233, 0.2), 0 0 20px rgba(14, 165, 233, 0.28); }
+    .pin-slot.solved { border-color: var(--green-bright); color: var(--green-bright); background: rgba(16, 185, 129, 0.1); text-shadow: 0 0 16px rgba(52, 211, 153, 0.75); box-shadow: inset 0 0 18px rgba(16, 185, 129, 0.2), 0 0 20px rgba(16, 185, 129, 0.25); }
+    .pin-slot.wrong { border-color: var(--red); color: var(--red); background: rgba(244, 63, 94, 0.12); animation: shake 0.42s ease; }
+
+    .feedback-banner { padding: 0.75rem 0.95rem; border-radius: 10px; font-size: 0.85rem; margin-bottom: 1rem; border: 1px solid rgba(56, 189, 248, 0.25); background: rgba(8, 18, 38, 0.95); color: var(--text-main); min-height: 46px; display: flex; align-items: center; gap: 0.6rem; }
+    .feedback-banner.info { border-color: rgba(56, 189, 248, 0.4); background: rgba(14, 165, 233, 0.1); color: #bae6fd; }
+    .feedback-banner.success { border-color: rgba(52, 211, 153, 0.55); background: rgba(16, 185, 129, 0.14); color: #a7f3d0; }
+    .feedback-banner.error { border-color: rgba(244, 63, 94, 0.55); background: rgba(244, 63, 94, 0.14); color: #fecdd3; }
+
+    .game-controls { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; margin-bottom: 1rem; }
+    .keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.65rem; }
+    .key-btn { background: linear-gradient(180deg, #13284d, #0a1833); border: 1px solid rgba(56, 189, 248, 0.28); border-radius: 12px; padding: 0.9rem 0.5rem; color: #f8fafc; font-family: var(--font-mono); font-size: 1.45rem; font-weight: 700; cursor: pointer; transition: all 0.14s ease; box-shadow: 0 4px 0 rgba(2, 6, 16, 0.9), inset 0 1px 0 rgba(255, 255, 255, 0.08); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.1rem; }
+    .key-btn:hover:not(:disabled) { border-color: var(--cyan); background: linear-gradient(180deg, #173463, #0d2144); box-shadow: 0 4px 0 rgba(2, 6, 16, 0.9), 0 0 16px rgba(56, 189, 248, 0.25); }
+    .key-btn:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 2px 0 rgba(2, 6, 16, 0.9); }
+    .key-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+    .key-btn.key-action { font-family: var(--font-sans); font-size: 0.85rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--cyan); }
+    .key-btn.key-clear { color: #fda4af; border-color: rgba(244, 63, 94, 0.32); }
+    .key-btn.key-clear:hover:not(:disabled) { border-color: var(--red); box-shadow: 0 4px 0 rgba(2, 6, 16, 0.9), 0 0 14px rgba(244, 63, 94, 0.25); }
+
+    .drawer-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; margin-top: 1.25rem; }
+    .config-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.75rem; margin-bottom: 0.9rem; }
+    .field label { display: flex; justify-content: space-between; font-size: 0.78rem; color: var(--text-muted); margin-bottom: 0.25rem; font-family: var(--font-mono); }
+    .field input[type="number"] { width: 100%; background: #040b18; border: 1px solid rgba(56, 189, 248, 0.28); border-radius: 8px; padding: 0.45rem 0.65rem; color: #f8fafc; font-family: var(--font-mono); font-size: 0.88rem; }
+    .serial-log { background: #030711; border: 1px solid rgba(56, 189, 248, 0.2); border-radius: 10px; padding: 0.75rem; height: 175px; overflow-y: auto; font-family: var(--font-mono); font-size: 0.76rem; line-height: 1.55; color: #94a3b8; }
+    .log-tx { color: var(--cyan); } .log-rx { color: var(--green-bright); } .log-err { color: var(--red); } .log-sys { color: #cbd5e1; }
+
+    .learn-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 1rem; margin-bottom: 1.25rem; }
+    .info-card { background: rgba(9, 20, 42, 0.9); border: 1px solid var(--border-subtle); border-radius: 14px; padding: 1.1rem; }
+    .info-card h3 { font-size: 0.95rem; color: var(--cyan); margin-bottom: 0.4rem; display: flex; align-items: center; gap: 0.45rem; }
+    .info-card p { font-size: 0.86rem; color: var(--text-muted); }
+    .morse-table-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(195px, 1fr)); gap: 0.75rem; }
+    .morse-digit-card { background: #061022; border: 1px solid rgba(56, 189, 248, 0.22); border-radius: 12px; padding: 0.85rem 1rem; display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
+    .morse-num { font-family: var(--font-mono); font-size: 1.65rem; font-weight: 800; color: var(--green-bright); min-width: 28px; }
+    .morse-glyphs { display: flex; align-items: center; gap: 6px; }
+    .glyph-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--cyan); box-shadow: 0 0 8px rgba(56, 189, 248, 0.6); }
+    .glyph-dash { width: 24px; height: 10px; border-radius: 5px; background: var(--blue-bright); box-shadow: 0 0 8px rgba(96, 165, 250, 0.5); }
+    .morse-code-str { font-family: var(--font-mono); font-size: 0.78rem; color: var(--text-dim); margin-top: 0.25rem; letter-spacing: 0.14em; }
+
+    .hw-section { margin-bottom: 1.35rem; }
+    .comp-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0.85rem; }
+    .comp-card { background: #061022; border: 1px solid rgba(56, 189, 248, 0.2); border-radius: 12px; padding: 0.95rem; }
+    .comp-card .comp-num { font-family: var(--font-mono); font-size: 0.72rem; color: var(--green-bright); margin-bottom: 0.25rem; }
+    .comp-card h4 { font-size: 0.92rem; color: #f8fafc; margin-bottom: 0.3rem; }
+    .comp-card p { font-size: 0.8rem; color: var(--text-muted); }
+    .diagram-wrap { background: #040b18; border: 1px solid rgba(56, 189, 248, 0.28); border-radius: 14px; padding: 1rem; overflow-x: auto; }
+    .diagram-svg { width: 100%; max-width: 960px; height: auto; display: block; margin: 0 auto; }
+    .steps-list { list-style: none; display: grid; gap: 0.65rem; }
+    .steps-list li { display: flex; gap: 0.8rem; align-items: flex-start; background: rgba(6, 16, 34, 0.85); border: 1px solid rgba(56, 189, 248, 0.16); border-radius: 10px; padding: 0.75rem 0.95rem; font-size: 0.87rem; color: var(--text-main); }
+    .step-badge { width: 24px; height: 24px; border-radius: 50%; background: rgba(14, 165, 233, 0.2); border: 1px solid var(--cyan); color: var(--cyan); font-family: var(--font-mono); font-size: 0.76rem; font-weight: 700; display: flex; align-items: center; justify-content: center; flex-shrink: 0; margin-top: 1px; }
+    .code-box { background: #020611; border: 1px solid rgba(56, 189, 248, 0.25); border-radius: 12px; overflow: hidden; }
+    .code-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6rem; padding: 0.65rem 1rem; background: rgba(12, 26, 51, 0.9); border-bottom: 1px solid rgba(56, 189, 248, 0.18); }
+    .code-filename { font-family: var(--font-mono); font-size: 0.8rem; color: var(--cyan); }
+    .code-pre { padding: 1rem; overflow-x: auto; max-height: 440px; font-family: var(--font-mono); font-size: 0.79rem; line-height: 1.55; color: #cbd5e1; white-space: pre; }
+    .two-col-info { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; }
+    .checklist-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 0.6rem; }
+    .check-item { display: flex; align-items: center; gap: 0.6rem; padding: 0.6rem 0.8rem; border-radius: 9px; background: rgba(6, 16, 34, 0.85); border: 1px solid rgba(148, 163, 184, 0.18); font-size: 0.82rem; color: var(--text-muted); }
+    .check-item.verified { border-color: rgba(52, 211, 153, 0.45); background: rgba(16, 185, 129, 0.1); color: #a7f3d0; }
+    .check-mark { width: 18px; height: 18px; border-radius: 5px; border: 1px solid rgba(148, 163, 184, 0.4); display: flex; align-items: center; justify-content: center; font-size: 0.72rem; flex-shrink: 0; }
+    .check-item.verified .check-mark { background: var(--green); border-color: var(--green-bright); color: #02120c; font-weight: 800; }
+
+    .toast { position: fixed; bottom: 1.25rem; right: 1.25rem; z-index: 60; padding: 0.7rem 1.05rem; border-radius: 10px; background: #0c1a33; border: 1px solid var(--cyan); color: #f8fafc; font-size: 0.84rem; box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55); opacity: 0; transform: translateY(12px); pointer-events: none; transition: all 0.25s ease; }
+    .toast.show { opacity: 1; transform: translateY(0); }
+
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+    @keyframes spinSlow { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+    @keyframes shake { 0%, 100% { transform: translateX(0); } 20% { transform: translateX(-6px); } 40% { transform: translateX(6px); } 60% { transform: translateX(-4px); } 80% { transform: translateX(4px); } }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+    @media (max-width: 920px) { .locker-grid, .drawer-grid, .two-col-info { grid-template-columns: 1fr; } .mode-bar { grid-template-columns: 1fr; } }
+    @media (max-width: 560px) { .topbar-inner { padding: 0.65rem 0.9rem; } .hw-bar-wrap, .main { padding: 0 0.85rem; } .pin-slot { font-size: 1.85rem; } .config-grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="11" width="18" height="11" rx="2"></rect>
+            <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+            <circle cx="12" cy="16" r="1.5" fill="#34d399" stroke="#34d399"></circle>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-academy">EdTechra Electronics Academy</div>
+          <div class="brand-title">MORSE CODE: CRACK THE SECRET LOCKER</div>
+          <div class="brand-tagline">Listen. Decode. Enter. Unlock!</div>
+        </div>
+      </div>
+
+      <nav class="nav-tabs" aria-label="Project sections">
+        <button type="button" class="nav-tab active" data-tab="locker">Secret Locker</button>
+        <button type="button" class="nav-tab" data-tab="learn">Learn Morse</button>
+        <button type="button" class="nav-tab" data-tab="hardware">Hardware Lab</button>
+      </nav>
+    </div>
+  </header>
+
+  <div class="hw-bar-wrap">
+    <div class="hw-bar">
+      <div class="status-group">
+        <div class="status-pill" id="espStatusPill"><span class="dot" id="espStatusDot"></span><span class="label">ESP32</span><span id="espStatusText">Disconnected</span></div>
+        <div class="status-pill" id="gameStatusPill"><span class="dot" id="gameStatusDot"></span><span class="label">Locker</span><span id="gameStatusText">Standby</span></div>
+      </div>
+      <div class="hw-actions">
+        <button type="button" class="btn btn-primary" id="btnConnectEsp">Connect ESP32</button>
+        <button type="button" class="btn btn-danger" id="btnDisconnectEsp" disabled>Disconnect</button>
+      </div>
+    </div>
+  </div>
+
+  <main class="main">
+    <section class="view active" id="view-locker">
+      <div class="mode-bar" role="radiogroup" aria-label="Challenge difficulty mode">
+        <button type="button" class="mode-card selected" data-mode="beginner">
+          <div class="mode-card-top"><span class="mode-name">Beginner</span><span class="mode-badge">HINTS ON</span></div>
+          <div class="mode-desc">Visual dot &amp; dash hints available. Unlimited attempts.</div>
+        </button>
+        <button type="button" class="mode-card" data-mode="intermediate">
+          <div class="mode-card-top"><span class="mode-name">Intermediate</span><span class="mode-badge">AUDIO ONLY</span></div>
+          <div class="mode-desc">Physical buzzer audio only. Unlimited attempts.</div>
+        </button>
+        <button type="button" class="mode-card" data-mode="expert">
+          <div class="mode-card-top"><span class="mode-name">Expert</span><span class="mode-badge">3 ATTEMPTS</span></div>
+          <div class="mode-desc">Audio only, 3 attempts max, optional countdown timer.</div>
+        </button>
+      </div>
+
+      <div class="expert-options" id="expertOptionsBar">
+        <label class="toggle-label"><input type="checkbox" id="chkExpertTimer" checked /> Enable Countdown Timer</label>
+        <label style="display:inline-flex;align-items:center;gap:0.45rem;color:#cbd5e1;">Time Limit:
+          <select id="selExpertSeconds" class="select-dark"><option value="60">60 sec</option><option value="90" selected>90 sec</option><option value="120">120 sec</option></select>
+        </label>
+        <span style="color:#94a3b8;font-size:0.8rem;">Max 3 wrong entries before security lockout.</span>
+      </div>
+
+      <div class="locker-grid">
+        <div class="panel">
+          <div class="panel-header">
+            <div class="panel-title">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="3"></circle><path d="M12 3v3M12 18v3M3 12h3M18 12h3"></path></svg>
+              Digital Security Vault
+            </div>
+            <span style="font-family:var(--font-mono);font-size:0.75rem;color:var(--text-muted);" id="progressSummary">0 / 4 DIGITS VERIFIED</span>
+          </div>
+
+          <div class="vault-stage" id="vaultStage">
+            <div class="vault-hud-row">
+              <span class="hud-chip" id="hudModeChip">MODE: BEGINNER</span>
+              <span class="hud-chip" id="hudAttemptsChip">ATTEMPTS: &infin;</span>
+              <span class="hud-chip" id="hudTimerChip" style="display:none;">TIME: 01:30</span>
+            </div>
+
+            <svg class="vault-svg" viewBox="0 0 320 320" role="img" aria-label="Glowing Digital Locker">
+              <defs>
+                <radialGradient id="vaultCoreGrad" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#0ea5e9" stop-opacity="0.35" id="coreStop1" /><stop offset="100%" stop-color="#040b18" stop-opacity="0.98" /></radialGradient>
+                <linearGradient id="boltGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#38bdf8" /><stop offset="100%" stop-color="#0284c7" /></linearGradient>
+              </defs>
+              <rect x="18" y="18" width="284" height="284" rx="28" fill="#071226" stroke="#1e3a5f" stroke-width="3" />
+              <rect x="28" y="28" width="264" height="264" rx="22" fill="#040a16" stroke="#38bdf8" stroke-opacity="0.28" stroke-width="1.5" />
+              <rect class="vault-bolt bolt-top" x="148" y="20" width="24" height="36" rx="5" fill="url(#boltGrad)" />
+              <rect class="vault-bolt bolt-bottom" x="148" y="264" width="24" height="36" rx="5" fill="url(#boltGrad)" />
+              <rect class="vault-bolt bolt-left" x="20" y="148" width="36" height="24" rx="5" fill="url(#boltGrad)" />
+              <rect class="vault-bolt bolt-right" x="264" y="148" width="36" height="24" rx="5" fill="url(#boltGrad)" />
+              <g class="vault-ring-outer"><circle cx="160" cy="160" r="106" fill="none" stroke="#38bdf8" stroke-width="2.5" stroke-dasharray="18 10 6 10" stroke-opacity="0.7" id="svgOuterRing" /><circle cx="160" cy="160" r="94" fill="none" stroke="#10b981" stroke-width="1.5" stroke-dasharray="4 12" stroke-opacity="0.55" /></g>
+              <g class="vault-ring-inner"><circle cx="160" cy="160" r="76" fill="url(#vaultCoreGrad)" stroke="#38bdf8" stroke-width="2.5" id="svgInnerRing" /><line x1="160" y1="88" x2="160" y2="106" stroke="#38bdf8" stroke-width="3" stroke-linecap="round" /><line x1="160" y1="214" x2="160" y2="232" stroke="#38bdf8" stroke-width="3" stroke-linecap="round" /><line x1="88" y1="160" x2="106" y2="160" stroke="#38bdf8" stroke-width="3" stroke-linecap="round" /><line x1="214" y1="160" x2="232" y2="160" stroke="#38bdf8" stroke-width="3" stroke-linecap="round" /></g>
+              <g id="svgLockClosed"><rect x="139" y="154" width="42" height="32" rx="6" fill="#0b1f3f" stroke="#38bdf8" stroke-width="2.5" /><path d="M148 154v-11a12 12 0 0 1 24 0v11" fill="none" stroke="#38bdf8" stroke-width="3" stroke-linecap="round" /><circle cx="160" cy="169" r="4" fill="#38bdf8" /></g>
+              <g id="svgLockOpen" style="display:none;"><rect x="139" y="156" width="42" height="32" rx="6" fill="#052e23" stroke="#34d399" stroke-width="2.5" /><path d="M148 156v-12a12 12 0 0 1 24 0" fill="none" stroke="#34d399" stroke-width="3" stroke-linecap="round" /><path d="M153 172l5 5 10-10" fill="none" stroke="#34d399" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" /></g>
+            </svg>
+            <div id="svgVaultCaption" style="margin-top:0.55rem;font-family:var(--font-mono);font-size:0.78rem;letter-spacing:0.16em;color:#94a3b8;font-weight:700;">VAULT LOCKED</div>
+
+            <div class="progress-steps" id="progressSteps">
+              <div class="step-node" data-step="0"><div class="step-label">Digit 1</div><div class="step-state">Locked</div></div>
+              <div class="step-node" data-step="1"><div class="step-label">Digit 2</div><div class="step-state">Locked</div></div>
+              <div class="step-node" data-step="2"><div class="step-label">Digit 3</div><div class="step-state">Locked</div></div>
+              <div class="step-node" data-step="3"><div class="step-label">Digit 4</div><div class="step-state">Locked</div></div>
+            </div>
+
+            <div class="hint-box" id="beginnerHintBox">
+              <div>
+                <div style="font-size:0.72rem;font-family:var(--font-mono);color:var(--text-muted);text-transform:uppercase;">Beginner Signal Hint (Current Digit)</div>
+                <div class="hint-pattern" id="beginnerHintPattern">- - - - -</div>
+              </div>
+              <button type="button" class="btn btn-ghost" id="btnToggleHint" style="padding:0.35rem 0.65rem;font-size:0.76rem;">Hide Hint</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header">
+            <div class="panel-title">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="2"></rect><path d="M9 9h.01M15 9h.01M9 15h.01M15 15h.01"></path></svg>
+              Security Keypad
+            </div>
+            <span style="font-family:var(--font-mono);font-size:0.74rem;color:var(--text-dim);">KEYS 0-9 / R = REPLAY</span>
+          </div>
+
+          <div class="pin-display" id="pinDisplay" aria-label="Four-digit PIN display">
+            <div class="pin-slot" data-slot="0"><span class="slot-idx">D1</span><span class="slot-val">&bull;</span></div>
+            <div class="pin-slot" data-slot="1"><span class="slot-idx">D2</span><span class="slot-val">&bull;</span></div>
+            <div class="pin-slot" data-slot="2"><span class="slot-idx">D3</span><span class="slot-val">&bull;</span></div>
+            <div class="pin-slot" data-slot="3"><span class="slot-idx">D4</span><span class="slot-val">&bull;</span></div>
+          </div>
+
+          <div class="feedback-banner info" id="feedbackBanner" role="status" aria-live="polite">
+            Connect your ESP32 via USB (115200 baud), then press Start Challenge to play Digit 1 on your physical buzzer.
+          </div>
+
+          <div class="game-controls">
+            <button type="button" class="btn btn-success" id="btnStartChallenge" disabled>Start Challenge</button>
+            <button type="button" class="btn btn-outline" id="btnReplaySignal" disabled>Replay Signal</button>
+          </div>
+
+          <div class="keypad" id="numKeypad">
+            <button type="button" class="key-btn" data-digit="1" disabled>1</button>
+            <button type="button" class="key-btn" data-digit="2" disabled>2</button>
+            <button type="button" class="key-btn" data-digit="3" disabled>3</button>
+            <button type="button" class="key-btn" data-digit="4" disabled>4</button>
+            <button type="button" class="key-btn" data-digit="5" disabled>5</button>
+            <button type="button" class="key-btn" data-digit="6" disabled>6</button>
+            <button type="button" class="key-btn" data-digit="7" disabled>7</button>
+            <button type="button" class="key-btn" data-digit="8" disabled>8</button>
+            <button type="button" class="key-btn" data-digit="9" disabled>9</button>
+            <button type="button" class="key-btn key-action key-clear" id="btnClearKey" disabled>Clear</button>
+            <button type="button" class="key-btn" data-digit="0" disabled>0</button>
+            <button type="button" class="key-btn key-action" id="btnNewChallengeKey" disabled>New PIN</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="drawer-grid">
+        <div class="panel">
+          <div class="panel-header">
+            <div class="panel-title">Morse Timing Configuration</div>
+            <button type="button" class="btn btn-ghost" id="btnResetTiming" style="padding:0.3rem 0.65rem;font-size:0.75rem;">Reset Defaults</button>
+          </div>
+          <div class="config-grid">
+            <div class="field"><label for="cfgDot"><span>Dot Duration (ms)</span><span>default 120</span></label><input type="number" id="cfgDot" min="50" max="400" step="10" value="120" /></div>
+            <div class="field"><label for="cfgDash"><span>Dash Duration (ms)</span><span>default 360</span></label><input type="number" id="cfgDash" min="150" max="1000" step="10" value="360" /></div>
+            <div class="field"><label for="cfgElemGap"><span>Element Gap (ms)</span><span>default 120</span></label><input type="number" id="cfgElemGap" min="50" max="400" step="10" value="120" /></div>
+            <div class="field"><label for="cfgDigitGap"><span>Inter-Digit Gap (ms)</span><span>default 700</span></label><input type="number" id="cfgDigitGap" min="250" max="2000" step="50" value="700" /></div>
+          </div>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:0.75rem;flex-wrap:wrap;">
+            <div style="display:flex;align-items:center;gap:0.5rem;font-size:0.8rem;color:var(--text-muted);font-family:var(--font-mono);">
+              <label for="cfgFreq">Buzzer Tone (Hz):</label>
+              <input type="number" id="cfgFreq" min="300" max="3000" step="50" value="800" style="width:88px;background:#040b18;border:1px solid rgba(56,189,248,0.28);border-radius:7px;padding:0.32rem 0.5rem;color:#f8fafc;font-family:var(--font-mono);" />
+            </div>
+            <button type="button" class="btn btn-outline" id="btnApplyTiming" disabled>Sync Timing to ESP32</button>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header">
+            <div class="panel-title">Live Web Serial Monitor (115200 Baud)</div>
+            <button type="button" class="btn btn-ghost" id="btnClearLog" style="padding:0.3rem 0.65rem;font-size:0.75rem;">Clear Log</button>
+          </div>
+          <div class="serial-log" id="serialLog" aria-live="polite">
+            <div class="log-sys">[SYS] Ready. Click "Connect ESP32" in Chrome or Edge desktop over HTTPS/localhost.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="view" id="view-learn">
+      <div class="panel hw-section">
+        <div class="panel-header">
+          <div class="panel-title">Before You Crack the Vault: How Morse Code Works</div>
+          <button type="button" class="btn btn-primary" data-jump="locker">Start Secret Locker &rarr;</button>
+        </div>
+        <div class="learn-grid">
+          <div class="info-card"><h3>What is Morse Code?</h3><p>Morse code is a communication system that sends letters and numbers using short and long pulses of sound or light. In this project, your ESP32 plays each secret PIN digit through a real passive buzzer.</p></div>
+          <div class="info-card"><h3>Dots ( &bull; ) — Short Beeps</h3><p>A <strong>dot</strong> is a quick, crisp beep lasting <strong>120 ms</strong> (default). Think of it as saying <em>"dit"</em>.</p></div>
+          <div class="info-card"><h3>Dashes ( &mdash; ) — Long Beeps</h3><p>A <strong>dash</strong> is a longer beep lasting <strong>360 ms</strong> — exactly three times longer than a dot. Think of it as saying <em>"dah"</em>.</p></div>
+          <div class="info-card"><h3>How to Decode Digits Fast</h3><p>Every digit uses <strong>exactly 5 signals</strong>. Digits <strong>1–5</strong> start with dots (count the dots!). Digits <strong>6–0</strong> start with dashes (count the dashes and add 5, with 5 dashes = 0).</p></div>
+        </div>
+        <div class="panel-header" style="margin-top:0.5rem;">
+          <div class="panel-title">Standard Morse Code Digit Reference (0–9)</div>
+          <span style="font-size:0.78rem;color:var(--text-muted);font-family:var(--font-mono);">5 SIGNALS PER DIGIT</span>
+        </div>
+        <div class="morse-table-grid" id="morseRefGrid"></div>
+      </div>
+    </section>
+
+    <section class="view" id="view-hardware">
+      <div class="panel hw-section">
+        <div class="panel-header">
+          <div class="panel-title">1. Component Identification</div>
+          <span style="font-size:0.78rem;color:var(--green-bright);font-family:var(--font-mono);">REUSES GPIO 18 BUZZER CIRCUIT</span>
+        </div>
+        <div class="comp-grid">
+          <div class="comp-card"><div class="comp-num">PART 01</div><h4>ESP32 DevKit V1</h4><p>Microcontroller board that receives serial commands over USB and generates precise PWM audio tones on GPIO 18.</p></div>
+          <div class="comp-card"><div class="comp-num">PART 02</div><h4>Passive Buzzer</h4><p>Produces real Morse tones when driven by a square-wave frequency. Must be a <strong>passive</strong> buzzer.</p></div>
+          <div class="comp-card"><div class="comp-num">PART 03</div><h4>Breadboard</h4><p>Solderless prototyping board for securely mounting the ESP32 and passive buzzer.</p></div>
+          <div class="comp-card"><div class="comp-num">PART 04</div><h4>Jumper Wires (2x)</h4><p>One signal wire (GPIO 18 to Buzzer +) and one ground wire (GND to Buzzer -).</p></div>
+          <div class="comp-card"><div class="comp-num">PART 05</div><h4>USB Data Cable</h4><p>Connects ESP32 to your computer for uploading Arduino code and live Web Serial communication at 115200 baud.</p></div>
+        </div>
+      </div>
+
+      <div class="panel hw-section">
+        <div class="panel-header">
+          <div class="panel-title">2. Complete ESP32 Arduino Code</div>
+          <div style="display:flex;gap:0.55rem;flex-wrap:wrap;">
+            <button type="button" class="btn btn-outline" id="btnCopyCode">Copy Code</button>
+            <button type="button" class="btn btn-success" id="btnDownloadIno">Download .ino</button>
+          </div>
+        </div>
+        <div class="code-box">
+          <div class="code-toolbar"><span class="code-filename">edtechra_morse_secret_locker.ino</span><span style="font-family:var(--font-mono);font-size:0.74rem;color:var(--text-muted);">ESP32 DevKit V1 &bull; GPIO 18 &bull; 115200 Baud</span></div>
+          <pre class="code-pre" id="arduinoCodeBlock"></pre>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <div class="panel-title">Hardware &amp; Gameplay Verification Checklist</div>
+          <span style="font-size:0.78rem;color:var(--text-muted);">Auto-updates as you test with real ESP32 hardware</span>
+        </div>
+        <div class="checklist-grid" id="verifyChecklist">
+          <div class="check-item" data-check="connect"><span class="check-mark"></span><span>ESP32 connects over Web Serial (115200)</span></div>
+          <div class="check-item" data-check="buzzer"><span class="check-mark"></span><span>Physical buzzer plays Morse signal</span></div>
+          <div class="check-item" data-check="newPin"><span class="check-mark"></span><span>New challenges generate fresh PINs</span></div>
+          <div class="check-item" data-check="wrongHold"><span class="check-mark"></span><span>Incorrect answer does not advance</span></div>
+          <div class="check-item" data-check="rightAdvance"><span class="check-mark"></span><span>Correct answer advances to next digit</span></div>
+          <div class="check-item" data-check="replay"><span class="check-mark"></span><span>Replay Signal replays current digit</span></div>
+          <div class="check-item" data-check="unlock"><span class="check-mark"></span><span>Four correct digits unlock the locker</span></div>
+          <div class="check-item" data-check="disconnect"><span class="check-mark"></span><span>Disconnect cleanly closes serial port</span></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      const MORSE_DIGITS = Object.freeze({
+        '0': '-----', '1': '.----', '2': '..---', '3': '...--', '4': '....-',
+        '5': '.....', '6': '-....', '7': '--...', '8': '---..', '9': '----.'
+      });
+
+      const ARDUINO_SKETCH = `/*
+ * EdTechra Electronics Academy
+ * Project: MORSE CODE: CRACK THE SECRET LOCKER
+ * Board:   ESP32 DevKit V1
+ * Wiring:  GPIO 18 -> Passive Buzzer (+) | GND -> Passive Buzzer (-)
+ * Serial:  115200 baud, newline-terminated commands
+ */
+
+#include <Arduino.h>
+
+const int BUZZER_PIN = 18;
+unsigned int dotMs = 120, dashMs = 360, elemGapMs = 120, digitGapMs = 700, toneFreqHz = 800;
+String serialBuffer = "";
+bool stopRequested = false;
+
+void stopBuzzer() { noTone(BUZZER_PIN); digitalWrite(BUZZER_PIN, LOW); }
+
+bool waitInterruptible(unsigned long durationMs) {
+  unsigned long startTime = millis();
+  while (millis() - startTime < durationMs) {
+    while (Serial.available() > 0) {
+      char c = (char)Serial.read();
+      if (c == '\\r') continue;
+      if (c == '\\n') {
+        String cmd = serialBuffer; serialBuffer = ""; cmd.trim();
+        if (cmd.equalsIgnoreCase("STOP")) { stopRequested = true; stopBuzzer(); Serial.println("OK:STOP"); return false; }
+      } else if (serialBuffer.length() < 64) serialBuffer += c;
+    }
+    delay(2);
+  }
+  return true;
+}
+
+void playMorsePattern(const String& pattern) {
+  stopRequested = false; Serial.println("ACK:PLAY");
+  for (size_t i = 0; i < pattern.length(); i++) {
+    if (stopRequested) break;
+    char sym = pattern.charAt(i);
+    if (sym == '.') { tone(BUZZER_PIN, toneFreqHz); if (!waitInterruptible(dotMs)) break; stopBuzzer(); }
+    else if (sym == '-') { tone(BUZZER_PIN, toneFreqHz); if (!waitInterruptible(dashMs)) break; stopBuzzer(); }
+    else if (sym == ' ') { if (!waitInterruptible(digitGapMs)) break; continue; }
+    else continue;
+    if (i + 1 < pattern.length() && pattern.charAt(i + 1) != ' ') { if (!waitInterruptible(elemGapMs)) break; }
+  }
+  stopBuzzer();
+  if (!stopRequested) Serial.println("DONE:PLAY");
+}
+
+void playUnlockMelody() {
+  const int notes[] = { 523, 659, 784, 1047 }, durs[] = { 110, 110, 110, 320 };
+  for (int i = 0; i < 4; i++) { tone(BUZZER_PIN, notes[i]); delay(durs[i]); stopBuzzer(); delay(45); }
+  Serial.println("DONE:UNLOCK");
+}
+
+void playErrorBuzz() {
+  tone(BUZZER_PIN, 240); delay(150); stopBuzzer(); delay(60);
+  tone(BUZZER_PIN, 185); delay(220); stopBuzzer();
+  Serial.println("DONE:ERROR");
+}
+
+void handleConfig(const String& payload) {
+  int c1 = payload.indexOf(','), c2 = payload.indexOf(',', c1 + 1), c3 = payload.indexOf(',', c2 + 1), c4 = payload.indexOf(',', c3 + 1);
+  if (c1 < 0 || c2 < 0 || c3 < 0 || c4 < 0) { Serial.println("ERR:CONFIG_FORMAT"); return; }
+  dotMs = constrain(payload.substring(0, c1).toInt(), 50, 400);
+  dashMs = constrain(payload.substring(c1 + 1, c2).toInt(), 150, 1000);
+  elemGapMs = constrain(payload.substring(c2 + 1, c3).toInt(), 50, 400);
+  digitGapMs = constrain(payload.substring(c3 + 1, c4).toInt(), 250, 2000);
+  toneFreqHz = constrain(payload.substring(c4 + 1).toInt(), 300, 3000);
+  Serial.println("OK:CONFIG");
+}
+
+void processCommand(String cmd) {
+  cmd.trim(); if (cmd.length() == 0) return;
+  if (cmd.equalsIgnoreCase("PING")) Serial.println("PONG:EDTECHRA_MORSE_V1");
+  else if (cmd.equalsIgnoreCase("STOP")) { stopRequested = true; stopBuzzer(); Serial.println("OK:STOP"); }
+  else if (cmd.equalsIgnoreCase("UNLOCK")) playUnlockMelody();
+  else if (cmd.equalsIgnoreCase("ERROR")) playErrorBuzz();
+  else if (cmd.startsWith("CONFIG:")) handleConfig(cmd.substring(7));
+  else if (cmd.startsWith("PLAY:")) { String p = cmd.substring(5); p.trim(); if (p.length() > 0 && p.length() <= 32) playMorsePattern(p); else Serial.println("ERR:INVALID_PATTERN"); }
+  else Serial.println("ERR:UNKNOWN_CMD");
+}
+
+void setup() { pinMode(BUZZER_PIN, OUTPUT); stopBuzzer(); Serial.begin(115200); delay(250); Serial.println("READY:EDTECHRA_MORSE_V1"); }
+
+void loop() {
+  while (Serial.available() > 0) {
+    char c = (char)Serial.read();
+    if (c == '\\r') continue;
+    if (c == '\\n') { String cmd = serialBuffer; serialBuffer = ""; processCommand(cmd); }
+    else if (serialBuffer.length() < 64) serialBuffer += c;
+  }
+}
+`;
+
+      class TrustedLockerEngine {
+        #secretDigits = []; #lastPinHash = ''; #activeIndex = 0; #status = 'standby'; #attemptsLeft = Infinity; #mode = 'beginner';
+        #generateCryptoDigits() {
+          const buf = new Uint32Array(4);
+          if (window.crypto && window.crypto.getRandomValues) { window.crypto.getRandomValues(buf); return Array.from(buf, (n) => String(n % 10)); }
+          return Array.from({ length: 4 }, () => String(Math.floor(Math.random() * 10)));
+        }
+        startNewChallenge(mode) {
+          this.#mode = mode; let candidate = this.#generateCryptoDigits(), signature = candidate.join(''), guard = 0;
+          while (signature === this.#lastPinHash && guard < 20) { candidate = this.#generateCryptoDigits(); signature = candidate.join(''); guard++; }
+          this.#secretDigits = candidate; this.#lastPinHash = signature; this.#activeIndex = 0; this.#status = 'active';
+          this.#attemptsLeft = mode === 'expert' ? 3 : Infinity;
+          return { activeIndex: this.#activeIndex, attemptsLeft: this.#attemptsLeft };
+        }
+        getCurrentMorsePattern() { return (this.#status === 'active' && this.#activeIndex >= 0 && this.#activeIndex <= 3) ? (MORSE_DIGITS[this.#secretDigits[this.#activeIndex]] || null) : null; }
+        verifyDigit(inputDigit) {
+          if (this.#status !== 'active') return { result: 'inactive' };
+          const expected = this.#secretDigits[this.#activeIndex];
+          if (String(inputDigit) === expected) {
+            const solvedIndex = this.#activeIndex; this.#activeIndex += 1;
+            if (this.#activeIndex >= 4) { this.#status = 'unlocked'; return { result: 'unlocked', solvedIndex, revealedDigit: expected }; }
+            return { result: 'correct', solvedIndex, revealedDigit: expected, nextIndex: this.#activeIndex };
+          } else {
+            if (this.#mode === 'expert') {
+              this.#attemptsLeft = Math.max(0, this.#attemptsLeft - 1);
+              if (this.#attemptsLeft <= 0) { this.#status = 'lockout'; return { result: 'lockout', activeIndex: this.#activeIndex, attemptsLeft: 0 }; }
+            }
+            return { result: 'incorrect', activeIndex: this.#activeIndex, attemptsLeft: this.#attemptsLeft };
+          }
+        }
+        triggerTimeoutLockout() { if (this.#status === 'active') this.#status = 'lockout'; }
+        resetToStandby() { this.#secretDigits = []; this.#activeIndex = 0; this.#status = 'standby'; this.#attemptsLeft = this.#mode === 'expert' ? 3 : Infinity; }
+        getStatus() { return this.#status; } getActiveIndex() { return this.#activeIndex; } getAttemptsLeft() { return this.#attemptsLeft; }
+      }
+
+      const engine = new TrustedLockerEngine();
+      const serialState = { port: null, reader: null, writer: null, readLoopActive: false, connected: false, connecting: false, transmitting: false, handshakeResolver: null };
+      const uiState = { mode: 'beginner', hintVisible: true, timerEnabled: true, timerSeconds: 90, timerRemaining: 90, timerInterval: null, nextDigitTimeout: null, revealed: ['', '', '', ''], verifiedChecks: new Set() };
+
+      const dom = {
+        tabs: document.querySelectorAll('.nav-tab'), views: document.querySelectorAll('.view'),
+        espStatusDot: document.getElementById('espStatusDot'), espStatusText: document.getElementById('espStatusText'),
+        gameStatusDot: document.getElementById('gameStatusDot'), gameStatusText: document.getElementById('gameStatusText'),
+        btnConnectEsp: document.getElementById('btnConnectEsp'), btnDisconnectEsp: document.getElementById('btnDisconnectEsp'),
+        modeCards: document.querySelectorAll('.mode-card'), expertOptionsBar: document.getElementById('expertOptionsBar'),
+        chkExpertTimer: document.getElementById('chkExpertTimer'), selExpertSeconds: document.getElementById('selExpertSeconds'),
+        vaultStage: document.getElementById('vaultStage'), hudModeChip: document.getElementById('hudModeChip'),
+        hudAttemptsChip: document.getElementById('hudAttemptsChip'), hudTimerChip: document.getElementById('hudTimerChip'),
+        progressSummary: document.getElementById('progressSummary'), progressSteps: document.querySelectorAll('#progressSteps .step-node'),
+        svgLockClosed: document.getElementById('svgLockClosed'), svgLockOpen: document.getElementById('svgLockOpen'),
+        svgOuterRing: document.getElementById('svgOuterRing'), svgInnerRing: document.getElementById('svgInnerRing'),
+        coreStop1: document.getElementById('coreStop1'), svgVaultCaption: document.getElementById('svgVaultCaption'),
+        beginnerHintBox: document.getElementById('beginnerHintBox'), beginnerHintPattern: document.getElementById('beginnerHintPattern'),
+        btnToggleHint: document.getElementById('btnToggleHint'), pinSlots: document.querySelectorAll('#pinDisplay .pin-slot'),
+        feedbackBanner: document.getElementById('feedbackBanner'), btnStartChallenge: document.getElementById('btnStartChallenge'),
+        btnReplaySignal: document.getElementById('btnReplaySignal'), digitKeys: document.querySelectorAll('#numKeypad .key-btn[data-digit]'),
+        btnClearKey: document.getElementById('btnClearKey'), btnNewChallengeKey: document.getElementById('btnNewChallengeKey'),
+        cfgDot: document.getElementById('cfgDot'), cfgDash: document.getElementById('cfgDash'), cfgElemGap: document.getElementById('cfgElemGap'),
+        cfgDigitGap: document.getElementById('cfgDigitGap'), cfgFreq: document.getElementById('cfgFreq'),
+        btnResetTiming: document.getElementById('btnResetTiming'), btnApplyTiming: document.getElementById('btnApplyTiming'),
+        serialLog: document.getElementById('serialLog'), btnClearLog: document.getElementById('btnClearLog'),
+        morseRefGrid: document.getElementById('morseRefGrid'), arduinoCodeBlock: document.getElementById('arduinoCodeBlock'),
+        btnCopyCode: document.getElementById('btnCopyCode'), btnDownloadIno: document.getElementById('btnDownloadIno'),
+        toast: document.getElementById('toast')
+      };
+
+      let toastTimeout = null;
+      function showToast(msg) { dom.toast.textContent = msg; dom.toast.classList.add('show'); clearTimeout(toastTimeout); toastTimeout = setTimeout(() => dom.toast.classList.remove('show'), 2600); }
+      function appendLog(type, text) {
+        const line = document.createElement('div'), ts = new Date().toLocaleTimeString([], { hour12: false });
+        line.className = type === 'tx' ? 'log-tx' : type === 'rx' ? 'log-rx' : type === 'err' ? 'log-err' : 'log-sys';
+        const prefix = type === 'tx' ? 'TX ->' : type === 'rx' ? 'RX <-' : type === 'err' ? 'ERR !' : 'SYS  ';
+        line.textContent = `[${ts}] ${prefix} ${text}`; dom.serialLog.appendChild(line); dom.serialLog.scrollTop = dom.serialLog.scrollHeight;
+      }
+      function markVerified(key) {
+        if (uiState.verifiedChecks.has(key)) return; uiState.verifiedChecks.add(key);
+        const item = document.querySelector(`.check-item[data-check="${key}"]`);
+        if (item) { item.classList.add('verified'); const mark = item.querySelector('.check-mark'); if (mark) mark.textContent = '✓'; }
+      }
+      function setFeedback(text, kind = 'info') { dom.feedbackBanner.textContent = text; dom.feedbackBanner.className = `feedback-banner ${kind}`; }
+      function formatTime(sec) { return `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`; }
+      function getTimingConfig() {
+        const clamp = (val, min, max, fallback) => { const n = parseInt(val, 10); return Number.isNaN(n) ? fallback : Math.min(max, Math.max(min, n)); };
+        return { dot: clamp(dom.cfgDot.value, 50, 400, 120), dash: clamp(dom.cfgDash.value, 150, 1000, 360), elemGap: clamp(dom.cfgElemGap.value, 50, 400, 120), digitGap: clamp(dom.cfgDigitGap.value, 250, 2000, 700), freq: clamp(dom.cfgFreq.value, 300, 3000, 800) };
+      }
+
+      function renderMorseReference() {
+        dom.morseRefGrid.innerHTML = '';
+        for (let d = 0; d <= 9; d++) {
+          const key = String(d), pattern = MORSE_DIGITS[key], card = document.createElement('div');
+          card.className = 'morse-digit-card';
+          const glyphsHtml = pattern.split('').map((ch) => ch === '.' ? '<span class="glyph-dot" title="Dot (120ms)"></span>' : '<span class="glyph-dash" title="Dash (360ms)"></span>').join('');
+          card.innerHTML = `<div class="morse-num">${key}</div><div style="text-align:right;"><div class="morse-glyphs">${glyphsHtml}</div><div class="morse-code-str">${pattern}</div></div>`;
+          dom.morseRefGrid.appendChild(card);
+        }
+      }
+
+      function syncUI() {
+        const hw = serialState.connected, gStatus = engine.getStatus(), activeIdx = engine.getActiveIndex();
+        dom.espStatusDot.className = 'dot';
+        if (serialState.connecting) { dom.espStatusDot.classList.add('connecting'); dom.espStatusText.textContent = 'Connecting...'; }
+        else if (hw) { dom.espStatusDot.classList.add('connected'); dom.espStatusText.textContent = 'Connected @ 115200'; }
+        else dom.espStatusText.textContent = 'Disconnected';
+
+        dom.gameStatusDot.className = 'dot';
+        if (gStatus === 'active') { dom.gameStatusDot.classList.add('active-game'); dom.gameStatusText.textContent = serialState.transmitting ? `Playing Digit ${activeIdx + 1}` : `Awaiting Digit ${activeIdx + 1}`; }
+        else if (gStatus === 'unlocked') { dom.gameStatusDot.classList.add('connected'); dom.gameStatusText.textContent = 'Vault Unlocked'; }
+        else if (gStatus === 'lockout') { dom.gameStatusDot.classList.add('error'); dom.gameStatusText.textContent = 'Security Lockout'; }
+        else dom.gameStatusText.textContent = 'Standby';
+
+        dom.btnConnectEsp.disabled = hw || serialState.connecting;
+        dom.btnDisconnectEsp.disabled = !hw; dom.btnApplyTiming.disabled = !hw;
+        dom.btnStartChallenge.disabled = !hw;
+        dom.btnStartChallenge.textContent = (gStatus === 'standby') ? 'Start Challenge' : 'New Challenge';
+        dom.btnReplaySignal.disabled = !(hw && gStatus === 'active');
+        dom.btnClearKey.disabled = !(hw && gStatus === 'active');
+        dom.btnNewChallengeKey.disabled = !hw;
+        dom.digitKeys.forEach((btn) => { btn.disabled = !(hw && gStatus === 'active'); });
+
+        dom.hudModeChip.textContent = `MODE: ${uiState.mode.toUpperCase()}`;
+        const attempts = engine.getAttemptsLeft();
+        if (uiState.mode === 'expert') {
+          const shownAttempts = gStatus === 'standby' ? 3 : attempts;
+          dom.hudAttemptsChip.textContent = `ATTEMPTS: ${shownAttempts}/3`;
+          dom.hudAttemptsChip.className = shownAttempts <= 1 ? 'hud-chip danger' : 'hud-chip warn';
+        } else { dom.hudAttemptsChip.textContent = 'ATTEMPTS: ∞'; dom.hudAttemptsChip.className = 'hud-chip'; }
+
+        if (uiState.mode === 'expert' && uiState.timerEnabled) {
+          dom.hudTimerChip.style.display = 'inline-block';
+          const secs = gStatus === 'standby' ? uiState.timerSeconds : uiState.timerRemaining;
+          dom.hudTimerChip.textContent = `TIME: ${formatTime(secs)}`;
+          dom.hudTimerChip.className = secs <= 15 && gStatus === 'active' ? 'hud-chip danger' : 'hud-chip warn';
+        } else dom.hudTimerChip.style.display = 'none';
+
+        dom.vaultStage.classList.toggle('unlocked', gStatus === 'unlocked');
+        dom.vaultStage.classList.toggle('transmitting', serialState.transmitting);
+        dom.svgLockClosed.style.display = gStatus === 'unlocked' ? 'none' : 'block';
+        dom.svgLockOpen.style.display = gStatus === 'unlocked' ? 'block' : 'none';
+        dom.svgOuterRing.setAttribute('stroke', gStatus === 'unlocked' ? '#34d399' : '#38bdf8');
+        dom.svgInnerRing.setAttribute('stroke', gStatus === 'unlocked' ? '#34d399' : '#38bdf8');
+        dom.coreStop1.setAttribute('stop-color', gStatus === 'unlocked' ? '#10b981' : '#0ea5e9');
+        dom.svgVaultCaption.textContent = gStatus === 'unlocked' ? 'ACCESS GRANTED' : gStatus === 'lockout' ? 'LOCKOUT ENGAGED' : serialState.transmitting ? 'TRANSMITTING MORSE...' : gStatus === 'active' ? `AWAITING DIGIT ${activeIdx + 1}` : 'VAULT LOCKED';
+        dom.svgVaultCaption.style.color = gStatus === 'unlocked' ? '#34d399' : gStatus === 'lockout' ? '#f43f5e' : '#94a3b8';
+
+        const solvedCount = gStatus === 'unlocked' ? 4 : gStatus === 'active' ? activeIdx : uiState.revealed.filter(Boolean).length;
+        dom.progressSummary.textContent = `${solvedCount} / 4 DIGITS VERIFIED`;
+        dom.progressSteps.forEach((node, idx) => {
+          node.classList.remove('active', 'solved'); const st = node.querySelector('.step-state');
+          if (idx < solvedCount) { node.classList.add('solved'); st.textContent = 'Verified'; }
+          else if (gStatus === 'active' && idx === activeIdx) { node.classList.add('active'); st.textContent = 'Active'; }
+          else st.textContent = 'Locked';
+        });
+        dom.pinSlots.forEach((slot, idx) => {
+          slot.classList.remove('active', 'solved'); const valEl = slot.querySelector('.slot-val');
+          if (uiState.revealed[idx] !== '') { slot.classList.add('solved'); valEl.textContent = uiState.revealed[idx]; }
+          else if (gStatus === 'active' && idx === activeIdx) { slot.classList.add('active'); valEl.textContent = '?'; }
+          else valEl.textContent = '•';
+        });
+        const showHintBox = uiState.mode === 'beginner' && gStatus === 'active';
+        dom.beginnerHintBox.classList.toggle('visible', showHintBox);
+        if (showHintBox) {
+          const pat = engine.getCurrentMorsePattern() || '';
+          dom.beginnerHintPattern.textContent = uiState.hintVisible ? pat.replace(/\./g, '•').replace(/-/g, '—') : 'HIDDEN';
+          dom.btnToggleHint.textContent = uiState.hintVisible ? 'Hide Hint' : 'Show Hint';
+        }
+      }
+
+      async function sendSerialCommand(command) {
+        if (!serialState.connected || !serialState.writer) throw new Error('ESP32 is not connected.');
+        await serialState.writer.write(new TextEncoder().encode(`${command}\n`));
+        appendLog('tx', command);
+      }
+
+      function handleIncomingLine(line) {
+        const clean = line.trim(); if (!clean) return; appendLog('rx', clean);
+        if (clean.startsWith('PONG:EDTECHRA_MORSE')) { if (serialState.handshakeResolver) { serialState.handshakeResolver(true); serialState.handshakeResolver = null; } }
+        else if (clean === 'ACK:PLAY') { serialState.transmitting = true; markVerified('buzzer'); syncUI(); }
+        else if (clean === 'DONE:PLAY' || clean === 'OK:STOP') { serialState.transmitting = false; syncUI(); }
+      }
+
+      async function startReadLoop() {
+        serialState.readLoopActive = true; const decoder = new TextDecoder(); let buffer = '';
+        try {
+          while (serialState.readLoopActive && serialState.reader) {
+            const { value, done } = await serialState.reader.read(); if (done) break;
+            if (value) { buffer += decoder.decode(value, { stream: true }); const lines = buffer.split('\n'); buffer = lines.pop() || ''; for (const ln of lines) handleIncomingLine(ln); }
+          }
+        } catch (err) {
+          if (serialState.connected) { appendLog('err', `Serial read interrupted: ${err.message}`); await cleanupDisconnectedState('ESP32 connection lost. Please reconnect via USB.'); }
+        }
+      }
+
+      async function cleanupDisconnectedState(reason) {
+        stopTimer(); clearTimeout(uiState.nextDigitTimeout);
+        serialState.readLoopActive = false; serialState.connected = false; serialState.connecting = false; serialState.transmitting = false;
+        try { if (serialState.reader) { await serialState.reader.cancel(); serialState.reader.releaseLock(); } } catch (_) {}
+        try { if (serialState.writer) serialState.writer.releaseLock(); } catch (_) {}
+        try { if (serialState.port) await serialState.port.close(); } catch (_) {}
+        serialState.reader = null; serialState.writer = null; serialState.port = null;
+        if (engine.getStatus() === 'active') { engine.resetToStandby(); uiState.revealed = ['', '', '', '']; }
+        if (reason) setFeedback(reason, 'error');
+        syncUI();
+      }
+
+      async function connectESP32() {
+        if (!('serial' in navigator)) {
+          const msg = 'Web Serial API is not supported in this browser. Open this app in Chrome or Edge desktop over HTTPS or localhost.';
+          appendLog('err', msg); setFeedback(msg, 'error'); showToast('Use Chrome or Edge desktop for Web Serial'); return;
+        }
+        serialState.connecting = true; syncUI();
+        try {
+          const port = await navigator.serial.requestPort();
+          await port.open({ baudRate: 115200 });
+          serialState.port = port; serialState.writer = port.writable.getWriter(); serialState.reader = port.readable.getReader();
+          serialState.connected = true; serialState.connecting = false;
+          port.addEventListener('disconnect', () => { appendLog('err', 'USB device physically disconnected.'); cleanupDisconnectedState('ESP32 was unplugged. Reconnect USB to continue.'); });
+          startReadLoop();
+          appendLog('sys', 'Port opened at 115200 baud. Verifying ESP32 Morse firmware...');
+          const pongOk = await new Promise((resolve) => {
+            serialState.handshakeResolver = resolve;
+            sendSerialCommand('PING').catch(() => resolve(false));
+            setTimeout(() => { if (serialState.handshakeResolver) { serialState.handshakeResolver = null; resolve(false); } }, 2200);
+          });
+          if (!pongOk) {
+            appendLog('err', 'No PONG:EDTECHRA_MORSE_V1 reply.');
+            setFeedback('Connected to serial port, but no EdTechra Morse firmware response. Upload the sketch and reconnect.', 'error');
+            await cleanupDisconnectedState(null); return;
+          }
+          await syncTimingToESP32(false); markVerified('connect');
+          setFeedback('ESP32 verified and ready! Select a challenge mode and press Start Challenge.', 'success');
+          showToast('ESP32 connected @ 115200 baud'); syncUI();
+        } catch (err) {
+          serialState.connecting = false;
+          if (err && err.name === 'NotFoundError') { appendLog('sys', 'Port selection cancelled.'); setFeedback('ESP32 connection cancelled. Click Connect ESP32 when ready.', 'info'); }
+          else { appendLog('err', `Connection failed: ${err.message || err}`); setFeedback(`Could not connect to ESP32: ${err.message || 'Check USB cable and close Arduino Serial Monitor.'}`, 'error'); }
+          await cleanupDisconnectedState(null);
+        }
+      }
+
+      async function disconnectESP32() {
+        if (!serialState.connected) return;
+        try { await sendSerialCommand('STOP'); } catch (_) {}
+        appendLog('sys', 'Disconnected ESP32 cleanly.'); markVerified('disconnect');
+        await cleanupDisconnectedState('ESP32 disconnected. Reconnect via USB to play again.'); showToast('ESP32 disconnected');
+      }
+
+      async function syncTimingToESP32(notify = true) {
+        if (!serialState.connected) return;
+        const cfg = getTimingConfig();
+        await sendSerialCommand(`CONFIG:${cfg.dot},${cfg.dash},${cfg.elemGap},${cfg.digitGap},${cfg.freq}`);
+        if (notify) showToast('Morse timing synced to ESP32');
+      }
+
+      async function playActiveDigitMorse() {
+        if (!serialState.connected || engine.getStatus() !== 'active') return;
+        const pattern = engine.getCurrentMorsePattern(); if (!pattern) return;
+        try { serialState.transmitting = true; syncUI(); await sendSerialCommand(`PLAY:${pattern}`); }
+        catch (err) { serialState.transmitting = false; appendLog('err', `Failed to transmit: ${err.message}`); setFeedback('Serial transmission error. Check ESP32 USB connection.', 'error'); syncUI(); }
+      }
+
+      function stopTimer() { if (uiState.timerInterval) { clearInterval(uiState.timerInterval); uiState.timerInterval = null; } }
+      function startExpertTimerIfNeeded() {
+        stopTimer(); if (uiState.mode !== 'expert' || !uiState.timerEnabled) return;
+        uiState.timerRemaining = uiState.timerSeconds; syncUI();
+        uiState.timerInterval = setInterval(async () => {
+          uiState.timerRemaining -= 1;
+          if (uiState.timerRemaining <= 0) {
+            uiState.timerRemaining = 0; stopTimer(); engine.triggerTimeoutLockout();
+            try { await sendSerialCommand('ERROR'); } catch (_) {}
+            setFeedback('Time expired! Security lockout engaged. Press New Challenge to generate a fresh PIN.', 'error');
+          }
+          syncUI();
+        }, 1000);
+      }
+
+      async function startChallenge() {
+        if (!serialState.connected) { setFeedback('Connect your physical ESP32 via USB before starting a challenge.', 'error'); showToast('Connect ESP32 first'); return; }
+        clearTimeout(uiState.nextDigitTimeout); stopTimer();
+        try { await sendSerialCommand('STOP'); await syncTimingToESP32(false); } catch (err) { setFeedback('Unable to communicate with ESP32. Reconnect USB.', 'error'); return; }
+        uiState.revealed = ['', '', '', '']; engine.startNewChallenge(uiState.mode); markVerified('newPin'); startExpertTimerIfNeeded();
+        setFeedback('New 4-digit PIN generated. Listening to Digit 1 on your ESP32 buzzer...', 'info'); syncUI();
+        await playActiveDigitMorse();
+      }
+
+      async function handleDigitInput(digit) {
+        if (!serialState.connected || engine.getStatus() !== 'active') return;
+        clearTimeout(uiState.nextDigitTimeout);
+        const outcome = engine.verifyDigit(digit);
+        if (outcome.result === 'correct') {
+          uiState.revealed[outcome.solvedIndex] = outcome.revealedDigit; markVerified('rightAdvance');
+          setFeedback(`Digit ${outcome.solvedIndex + 1} verified (${outcome.revealedDigit})! Playing Digit ${outcome.nextIndex + 1}...`, 'success'); syncUI();
+          uiState.nextDigitTimeout = setTimeout(() => { if (engine.getStatus() === 'active' && serialState.connected) playActiveDigitMorse(); }, getTimingConfig().digitGap);
+        } else if (outcome.result === 'unlocked') {
+          uiState.revealed[outcome.solvedIndex] = outcome.revealedDigit; stopTimer(); markVerified('rightAdvance'); markVerified('unlock');
+          setFeedback('ACCESS GRANTED! All 4 digits verified — Secret Locker unlocked!', 'success'); syncUI(); showToast('Secret Locker Unlocked!');
+          try { await sendSerialCommand('UNLOCK'); } catch (_) {}
+        } else if (outcome.result === 'incorrect') {
+          markVerified('wrongHold');
+          const slot = dom.pinSlots[outcome.activeIndex];
+          if (slot) { slot.classList.remove('wrong'); void slot.offsetWidth; slot.classList.add('wrong'); setTimeout(() => slot.classList.remove('wrong'), 480); }
+          dom.vaultStage.classList.add('error-flash'); setTimeout(() => dom.vaultStage.classList.remove('error-flash'), 450);
+          const remText = uiState.mode === 'expert' ? ` (${outcome.attemptsLeft} attempt${outcome.attemptsLeft === 1 ? '' : 's'} remaining)` : '';
+          setFeedback(`Incorrect digit (${digit}). Digit ${outcome.activeIndex + 1} remains active${remText}. Press Replay Signal to listen again.`, 'error'); syncUI();
+          try { await sendSerialCommand('ERROR'); } catch (_) {}
+        } else if (outcome.result === 'lockout') {
+          markVerified('wrongHold'); stopTimer();
+          setFeedback('Incorrect digit — 0 attempts remaining. Security lockout engaged! Press New Challenge to try a new PIN.', 'error'); syncUI();
+          try { await sendSerialCommand('ERROR'); } catch (_) {}
+        }
+      }
+
+      async function handleClear() {
+        if (!serialState.connected) return;
+        try { await sendSerialCommand('STOP'); } catch (_) {}
+        if (engine.getStatus() === 'active') setFeedback(`Buzzer stopped. Digit ${engine.getActiveIndex() + 1} is still active — press Replay Signal or enter your digit.`, 'info');
+        syncUI();
+      }
+
+      async function handleReplay() {
+        if (!serialState.connected || engine.getStatus() !== 'active') return;
+        markVerified('replay'); setFeedback(`Replaying Morse signal for Digit ${engine.getActiveIndex() + 1} on physical buzzer...`, 'info');
+        try { await sendSerialCommand('STOP'); } catch (_) {}
+        await playActiveDigitMorse();
+      }
+
+      function switchTab(tabName) {
+        dom.tabs.forEach((t) => t.classList.toggle('active', t.dataset.tab === tabName));
+        dom.views.forEach((v) => v.classList.toggle('active', v.id === `view-${tabName}`));
+      }
+
+      function copyArduinoCode() {
+        const onSuccess = () => showToast('Arduino code copied to clipboard');
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(ARDUINO_SKETCH).then(onSuccess).catch(() => fallbackCopy(ARDUINO_SKETCH, onSuccess));
+        else fallbackCopy(ARDUINO_SKETCH, onSuccess);
+      }
+      function fallbackCopy(text, cb) {
+        const ta = document.createElement('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select();
+        try { document.execCommand('copy'); cb(); } catch (_) { showToast('Copy failed — select code manually'); }
+        document.body.removeChild(ta);
+      }
+      function downloadInoFile() {
+        const blob = new Blob([ARDUINO_SKETCH], { type: 'text/plain;charset=utf-8' }), url = URL.createObjectURL(blob), a = document.createElement('a');
+        a.href = url; a.download = 'edtechra_morse_secret_locker.ino'; document.body.appendChild(a); a.click(); document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 1000); showToast('Downloaded edtechra_morse_secret_locker.ino');
+      }
+
+      dom.tabs.forEach((tab) => tab.addEventListener('click', () => switchTab(tab.dataset.tab)));
+      document.querySelectorAll('[data-jump]').forEach((btn) => btn.addEventListener('click', () => switchTab(btn.dataset.jump)));
+      dom.btnConnectEsp.addEventListener('click', connectESP32);
+      dom.btnDisconnectEsp.addEventListener('click', disconnectESP32);
+      dom.modeCards.forEach((card) => card.addEventListener('click', () => {
+        uiState.mode = card.dataset.mode; dom.modeCards.forEach((c) => c.classList.toggle('selected', c === card));
+        dom.expertOptionsBar.classList.toggle('visible', uiState.mode === 'expert');
+        if (engine.getStatus() === 'active') setFeedback(`Mode set to ${uiState.mode.toUpperCase()}. Press New Challenge to apply it to a fresh PIN.`, 'info');
+        syncUI();
+      }));
+      dom.chkExpertTimer.addEventListener('change', () => { uiState.timerEnabled = dom.chkExpertTimer.checked; syncUI(); });
+      dom.selExpertSeconds.addEventListener('change', () => { uiState.timerSeconds = parseInt(dom.selExpertSeconds.value, 10) || 90; syncUI(); });
+      dom.btnToggleHint.addEventListener('click', () => { uiState.hintVisible = !uiState.hintVisible; syncUI(); });
+      dom.btnStartChallenge.addEventListener('click', startChallenge);
+      dom.btnNewChallengeKey.addEventListener('click', startChallenge);
+      dom.btnReplaySignal.addEventListener('click', handleReplay);
+      dom.btnClearKey.addEventListener('click', handleClear);
+      dom.digitKeys.forEach((btn) => btn.addEventListener('click', () => handleDigitInput(btn.dataset.digit)));
+      dom.btnApplyTiming.addEventListener('click', () => syncTimingToESP32(true));
+      dom.btnResetTiming.addEventListener('click', () => {
+        dom.cfgDot.value = 120; dom.cfgDash.value = 360; dom.cfgElemGap.value = 120; dom.cfgDigitGap.value = 700; dom.cfgFreq.value = 800;
+        if (serialState.connected) syncTimingToESP32(true); else showToast('Timing reset to defaults');
+      });
+      dom.btnClearLog.addEventListener('click', () => { dom.serialLog.innerHTML = '<div class="log-sys">[SYS] Serial log cleared.</div>'; });
+      dom.btnCopyCode.addEventListener('click', copyArduinoCode);
+      dom.btnDownloadIno.addEventListener('click', downloadInoFile);
+
+      document.addEventListener('keydown', (e) => {
+        if (e.target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
+        if (!document.getElementById('view-locker').classList.contains('active')) return;
+        if (e.key >= '0' && e.key <= '9') { e.preventDefault(); handleDigitInput(e.key); }
+        else if (e.key === 'r' || e.key === 'R') { e.preventDefault(); handleReplay(); }
+        else if (e.key === 'Escape' || e.key === 'Backspace') { e.preventDefault(); handleClear(); }
+      });
+
+      dom.arduinoCodeBlock.textContent = ARDUINO_SKETCH;
+      renderMorseReference();
+      syncUI();
+    })();
+  </script>
+</body>
+</html>

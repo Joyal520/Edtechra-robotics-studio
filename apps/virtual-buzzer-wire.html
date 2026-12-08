@@ -1,0 +1,1288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Virtual Buzzer Wire Challenge — ESP32 Web Serial</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-deep: #050a18;
+      --bg-panel: #0b132b;
+      --bg-card: #111c3a;
+      --cyan: #00f0ff;
+      --blue: #3b82f6;
+      --emerald: #10b981;
+      --amber: #f59e0b;
+      --crimson: #ff2e55;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      margin: 0;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at 50% 0%, #101f44 0%, #060b19 60%, #030712 100%);
+      color: #e2e8f0;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    .font-mono-tech {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .arcade-panel {
+      background: linear-gradient(180deg, rgba(17, 28, 58, 0.92) 0%, rgba(9, 15, 34, 0.96) 100%);
+      border: 1px solid rgba(56, 189, 248, 0.22);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    }
+
+    .glow-cyan { box-shadow: 0 0 18px rgba(0, 240, 255, 0.35), inset 0 0 10px rgba(0, 240, 255, 0.15); }
+    .glow-emerald { box-shadow: 0 0 16px rgba(16, 185, 129, 0.4); }
+    .glow-crimson { box-shadow: 0 0 22px rgba(255, 46, 85, 0.55); }
+    .status-dot-grey { background: #64748b; box-shadow: 0 0 8px rgba(100, 116, 139, 0.6); }
+    .status-dot-green { background: #10b981; box-shadow: 0 0 12px rgba(16, 185, 129, 0.95); }
+    .status-dot-red { background: #ff2e55; box-shadow: 0 0 12px rgba(255, 46, 85, 0.95); animation: pulseRed 1.2s infinite; }
+
+    @keyframes pulseRed {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.88); }
+    }
+
+    .arena-wrapper {
+      position: relative;
+      background: radial-gradient(circle at 50% 50%, rgba(14, 30, 68, 0.85) 0%, rgba(5, 10, 24, 0.98) 100%);
+      border: 1.5px solid rgba(0, 240, 255, 0.28);
+      box-shadow: 0 0 40px rgba(0, 240, 255, 0.08), inset 0 0 40px rgba(0, 0, 0, 0.65);
+      transition: border-color 0.12s ease, box-shadow 0.12s ease;
+    }
+
+    .arena-wrapper.collision-active {
+      border-color: rgba(255, 46, 85, 0.95);
+      box-shadow: 0 0 38px rgba(255, 46, 85, 0.45), inset 0 0 45px rgba(255, 46, 85, 0.25);
+    }
+
+    #gameCanvas { display: block; width: 100%; height: 100%; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
+    #gameCanvas.dragging { cursor: grabbing; }
+    .diff-btn { transition: all 0.18s ease; }
+    .diff-btn.active { background: linear-gradient(135deg, rgba(0, 240, 255, 0.22), rgba(59, 130, 246, 0.28)); border-color: #00f0ff; color: #ffffff; box-shadow: 0 0 14px rgba(0, 240, 255, 0.28); }
+    .life-icon { transition: transform 0.22s ease, opacity 0.22s ease, filter 0.22s ease; }
+    .life-icon.lost { opacity: 0.22; filter: grayscale(1); transform: scale(0.85); }
+    .custom-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+    .custom-scroll::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.6); }
+    .custom-scroll::-webkit-scrollbar-thumb { background: rgba(56, 189, 248, 0.35); border-radius: 999px; }
+  </style>
+</head>
+<body class="flex flex-col min-h-screen">
+
+  <header class="w-full border-b border-cyan-500/20 bg-slate-950/80 backdrop-blur-md sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-3 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-lg bg-cyan-500/15 border border-cyan-400/50 flex items-center justify-center shrink-0 glow-cyan">
+          <svg class="w-5 h-5 text-cyan-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M2 12c2-5 5-5 7 0s5 5 7 0 4-5 6 0" />
+            <circle cx="12" cy="12" r="3.5" stroke="#fbbf24" stroke-width="2.2" />
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-sm sm:text-base md:text-lg font-extrabold tracking-wide text-white truncate">
+            VIRTUAL BUZZER WIRE <span class="text-cyan-400">CHALLENGE</span>
+          </h1>
+          <div class="flex items-center gap-2 text-[11px] text-slate-400">
+            <span class="inline-flex items-center gap-1 text-emerald-300/90 font-medium">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+              Silent Browser · ESP32 Physical Buzzer Only
+            </span>
+            <span class="hidden md:inline text-slate-600">|</span>
+            <span class="hidden md:inline font-mono-tech text-slate-400">115200 BAUD</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <div id="usbStatusBadge" class="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-slate-900/90 border border-slate-700/80 text-xs font-semibold">
+          <span id="usbStatusDot" class="w-2.5 h-2.5 rounded-full status-dot-grey shrink-0"></span>
+          <span id="usbStatusText" class="text-slate-300 tracking-wide">NOT INITIALIZED</span>
+        </div>
+
+        <button id="connectBtn" type="button"
+          class="px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-bold tracking-wide bg-cyan-500 hover:bg-cyan-400 text-slate-950 transition-all shadow-lg shadow-cyan-500/25 flex items-center gap-1.5 cursor-pointer">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2v12" /><path d="m8 6 4-4 4 4" /><circle cx="12" cy="18" r="3" />
+          </svg>
+          <span id="connectBtnLabel">CONNECT ESP32</span>
+        </button>
+
+        <button id="openDocsBtn" type="button"
+          class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-slate-800/90 hover:bg-slate-700/90 text-cyan-200 border border-cyan-500/30 transition-all flex items-center gap-1.5 cursor-pointer">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="16 18 22 12 16 6" /><polyline points="8 6 2 12 8 18" />
+          </svg>
+          <span>Firmware &amp; USB Flasher</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="flex-1 w-full max-w-7xl mx-auto px-3 sm:px-5 py-3.5 flex flex-col gap-3">
+    <div id="browserWarning" class="hidden rounded-xl border border-amber-500/40 bg-amber-950/40 px-4 py-2.5 text-xs sm:text-sm text-amber-200 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5">
+        <svg class="w-5 h-5 text-amber-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+          <line x1="12" y1="9" x2="12" y2="13" /><line x1="12" y1="17" x2="12.01" y2="17" />
+        </svg>
+        <span>
+          <strong>Web Serial API not detected in this browser/context.</strong> To connect a physical ESP32 over USB, open this page in <strong>Google Chrome, Microsoft Edge, or Opera</strong> via HTTPS or localhost.
+        </span>
+      </div>
+    </div>
+
+    <section class="arcade-panel rounded-2xl p-3 sm:p-3.5 flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 flex-1">
+        <div class="rounded-xl bg-slate-950/75 border border-slate-800 px-3 py-2 flex flex-col justify-between">
+          <span class="text-[10px] font-bold uppercase tracking-widest text-slate-400">Lives</span>
+          <div id="livesContainer" class="flex items-center gap-1.5 mt-1" aria-label="3 lives remaining">
+            <svg class="life-icon w-5 h-5 text-rose-500" viewBox="0 0 24 24" fill="currentColor"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
+            <svg class="life-icon w-5 h-5 text-rose-500" viewBox="0 0 24 24" fill="currentColor"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
+            <svg class="life-icon w-5 h-5 text-rose-500" viewBox="0 0 24 24" fill="currentColor"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
+          </div>
+        </div>
+        <div class="rounded-xl bg-slate-950/75 border border-slate-800 px-3 py-2 flex flex-col justify-between">
+          <span class="text-[10px] font-bold uppercase tracking-widest text-slate-400">Timer</span>
+          <div id="timerDisplay" class="font-mono-tech text-lg sm:text-xl font-bold text-cyan-300 mt-0.5">00:00.00</div>
+        </div>
+        <div class="rounded-xl bg-slate-950/75 border border-slate-800 px-3 py-2 flex flex-col justify-between">
+          <span class="text-[10px] font-bold uppercase tracking-widest text-slate-400">Mistakes</span>
+          <div id="mistakesDisplay" class="font-mono-tech text-lg sm:text-xl font-bold text-rose-400 mt-0.5">0</div>
+        </div>
+        <div class="rounded-xl bg-slate-950/75 border border-slate-800 px-3 py-2 flex flex-col justify-between">
+          <span class="text-[10px] font-bold uppercase tracking-widest text-slate-400">Score</span>
+          <div id="scoreDisplay" class="font-mono-tech text-lg sm:text-xl font-bold text-amber-400 mt-0.5">0</div>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between lg:justify-end gap-2.5">
+        <div class="inline-flex rounded-xl bg-slate-950/80 border border-slate-800 p-1 gap-1" role="group" aria-label="Difficulty">
+          <button type="button" data-difficulty="easy" class="diff-btn active px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold border border-transparent text-slate-300 hover:text-white cursor-pointer">Easy</button>
+          <button type="button" data-difficulty="intermediate" class="diff-btn px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold border border-transparent text-slate-300 hover:text-white cursor-pointer">Intermediate</button>
+          <button type="button" data-difficulty="expert" class="diff-btn px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold border border-transparent text-slate-300 hover:text-white cursor-pointer">Expert</button>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button id="startBtn" type="button" disabled class="px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold uppercase tracking-wider bg-emerald-500 hover:bg-emerald-400 disabled:bg-slate-800 disabled:text-slate-500 disabled:border disabled:border-slate-700 disabled:cursor-not-allowed text-slate-950 transition-all cursor-pointer">Start</button>
+          <button id="restartBtn" type="button" disabled class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold uppercase tracking-wider bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed text-slate-200 border border-slate-700 transition-all cursor-pointer">Restart</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="arenaWrapper" class="arena-wrapper rounded-2xl overflow-hidden flex-1 min-h-[370px] sm:min-h-[430px] lg:min-h-[480px] flex flex-col">
+      <div class="absolute top-3 left-3 z-10 flex flex-wrap items-center gap-2 pointer-events-none">
+        <div id="arenaStatePill" class="px-2.5 py-1 rounded-full bg-slate-950/85 border border-cyan-500/30 text-[11px] font-bold tracking-wider uppercase text-cyan-300">WIRE STANDBY</div>
+        <div id="buzzerSignalPill" class="px-2.5 py-1 rounded-full bg-slate-950/85 border border-slate-700 text-[11px] font-mono-tech font-bold text-slate-400">ESP32 BUZZER: OFF</div>
+      </div>
+
+      <div class="absolute top-3 right-3 z-10 pointer-events-none hidden sm:flex items-center gap-2 px-3 py-1 rounded-full bg-slate-950/85 border border-slate-800 text-[11px] font-mono-tech text-slate-300">
+        <span>PROGRESS</span>
+        <div class="w-20 h-1.5 rounded-full bg-slate-800 overflow-hidden">
+          <div id="progressBarFill" class="h-full bg-gradient-to-r from-cyan-400 to-emerald-400 w-0 transition-all duration-75"></div>
+        </div>
+        <span id="progressPercent" class="text-cyan-300 font-bold">0%</span>
+      </div>
+
+      <canvas id="gameCanvas"></canvas>
+
+      <div id="hardwareGateOverlay" class="absolute inset-0 z-20 bg-slate-950/70 backdrop-blur-[3px] flex items-center justify-center p-4">
+        <div class="arcade-panel rounded-2xl max-w-md w-full p-5 sm:p-6 text-center border border-cyan-500/35">
+          <div class="w-12 h-12 rounded-xl bg-cyan-500/15 border border-cyan-400/40 mx-auto mb-3 flex items-center justify-center glow-cyan">
+            <svg class="w-6 h-6 text-cyan-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="4" y="4" width="16" height="16" rx="2" /><rect x="9" y="9" width="6" height="6" />
+              <line x1="9" y1="1" x2="9" y2="4" /><line x1="15" y1="1" x2="15" y2="4" />
+              <line x1="9" y1="20" x2="9" y2="23" /><line x1="15" y1="20" x2="15" y2="23" />
+              <line x1="20" y1="9" x2="23" y2="9" /><line x1="20" y1="14" x2="23" y2="14" />
+              <line x1="1" y1="9" x2="4" y2="9" /><line x1="1" y1="14" x2="4" y2="14" />
+            </svg>
+          </div>
+          <h2 class="text-lg sm:text-xl font-extrabold text-white">Connect ESP32 to Play</h2>
+          <p class="text-xs sm:text-sm text-slate-300 mt-2 leading-relaxed">
+            Physical Buzzer Mode requires an active USB Web Serial connection to your ESP32 (<span class="font-mono-tech text-cyan-300">115200 baud</span>). Browser speakers remain completely silent.
+          </p>
+          <div class="mt-5 flex flex-col sm:flex-row items-center justify-center gap-2.5">
+            <button id="overlayConnectBtn" type="button" class="w-full sm:w-auto px-5 py-2.5 rounded-xl text-sm font-extrabold bg-cyan-500 hover:bg-cyan-400 text-slate-950 transition-all shadow-lg shadow-cyan-500/30 cursor-pointer">CONNECT ESP32</button>
+            <button id="overlayDocsBtn" type="button" class="w-full sm:w-auto px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-slate-800 hover:bg-slate-700 text-cyan-200 border border-slate-700 transition-all cursor-pointer">Firmware Editor &amp; USB Flasher</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="disconnectOverlay" class="hidden absolute inset-0 z-20 bg-rose-950/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="arcade-panel rounded-2xl max-w-md w-full p-5 sm:p-6 text-center border-2 border-rose-500/80 glow-crimson">
+          <div class="w-12 h-12 rounded-full bg-rose-500/20 border border-rose-400 mx-auto mb-3 flex items-center justify-center">
+            <svg class="w-6 h-6 text-rose-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+              <line x1="12" y1="9" x2="12" y2="13" /><line x1="12" y1="17" x2="12.01" y2="17" />
+            </svg>
+          </div>
+          <h2 class="text-lg sm:text-xl font-extrabold text-rose-300">ESP32 Connection Lost</h2>
+          <p id="disconnectReason" class="text-xs sm:text-sm text-rose-100/90 mt-2 leading-relaxed">
+            USB serial communication was interrupted. Commands have been halted immediately—the game will not run without a live physical buzzer connection.
+          </p>
+          <div class="mt-5 flex justify-center">
+            <button id="reconnectBtn" type="button" class="px-5 py-2.5 rounded-xl text-sm font-extrabold bg-rose-500 hover:bg-rose-400 text-white transition-all shadow-lg shadow-rose-500/30 cursor-pointer">RECONNECT ESP32</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="resultOverlay" class="hidden absolute inset-0 z-20 bg-slate-950/78 backdrop-blur-sm flex items-center justify-center p-4">
+        <div id="resultCard" class="arcade-panel rounded-2xl max-w-md w-full p-6 text-center border border-emerald-400/50">
+          <div id="resultBadge" class="inline-block px-3 py-1 rounded-full text-[11px] font-extrabold uppercase tracking-widest mb-2 bg-emerald-500/20 text-emerald-300 border border-emerald-400/40">CIRCUIT CLEARED</div>
+          <h2 id="resultTitle" class="text-2xl font-black text-white">Victory!</h2>
+          <p id="resultSubtitle" class="text-xs sm:text-sm text-slate-300 mt-1">You guided the ring cleanly to the finish pad.</p>
+          <div class="grid grid-cols-3 gap-2.5 my-5">
+            <div class="rounded-xl bg-slate-950/85 border border-slate-800 p-2.5">
+              <div class="text-[10px] uppercase tracking-wider text-slate-400 font-bold">Time</div>
+              <div id="resTime" class="font-mono-tech text-sm sm:text-base font-bold text-cyan-300 mt-0.5">00:00.00</div>
+            </div>
+            <div class="rounded-xl bg-slate-950/85 border border-slate-800 p-2.5">
+              <div class="text-[10px] uppercase tracking-wider text-slate-400 font-bold">Mistakes</div>
+              <div id="resMistakes" class="font-mono-tech text-sm sm:text-base font-bold text-rose-400 mt-0.5">0</div>
+            </div>
+            <div class="rounded-xl bg-slate-950/85 border border-slate-800 p-2.5">
+              <div class="text-[10px] uppercase tracking-wider text-slate-400 font-bold">Score</div>
+              <div id="resScore" class="font-mono-tech text-sm sm:text-base font-bold text-amber-400 mt-0.5">0</div>
+            </div>
+          </div>
+          <div class="flex items-center justify-center gap-2.5">
+            <button id="playAgainBtn" type="button" class="px-5 py-2.5 rounded-xl text-sm font-extrabold bg-emerald-500 hover:bg-emerald-400 text-slate-950 transition-all cursor-pointer">PLAY AGAIN</button>
+            <button id="closeResultBtn" type="button" class="px-4 py-2.5 rounded-xl text-sm font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition-all cursor-pointer">CHANGE TRACK</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="arcade-panel rounded-2xl p-3 flex flex-col gap-2">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-cyan-300">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="4 17 10 11 4 5" /><line x1="12" y1="19" x2="20" y2="19" />
+          </svg>
+          <span>Web Serial Telemetry</span>
+          <span id="lastCmdSummary" class="font-mono-tech text-[11px] font-medium text-slate-400 normal-case ml-1">Idle — awaiting ESP32</span>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="testBuzzerBtn" type="button" disabled class="px-2.5 py-1 rounded-lg text-xs font-bold bg-amber-500/20 hover:bg-amber-500/30 disabled:opacity-40 disabled:cursor-not-allowed text-amber-300 border border-amber-500/40 transition-all cursor-pointer">Test Buzzer (0.35s)</button>
+          <button id="sendResetBtn" type="button" disabled class="px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed text-slate-200 border border-slate-700 transition-all cursor-pointer">Send RESET</button>
+          <button id="toggleLogBtn" type="button" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-700 transition-all cursor-pointer">Show Log</button>
+        </div>
+      </div>
+
+      <div id="serialLogPanel" class="hidden rounded-xl bg-slate-950/90 border border-slate-800 p-2.5 h-28 overflow-y-auto custom-scroll font-mono-tech text-[11px] leading-relaxed space-y-0.5">
+        <div class="text-slate-500">[SYS] Serial monitor ready. Browser audio is strictly disabled.</div>
+      </div>
+    </section>
+  </main>
+
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <div id="docsModal" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5">
+    <div class="arcade-panel rounded-2xl max-w-4xl w-full max-h-[90vh] flex flex-col overflow-hidden border border-cyan-500/40">
+      <div class="px-5 py-3.5 border-b border-slate-800 flex items-center justify-between gap-3 bg-slate-950/60">
+        <div>
+          <h2 class="text-base sm:text-lg font-extrabold text-white">ESP32 Firmware, Wiring &amp; Testing Guide</h2>
+          <p class="text-xs text-slate-400">Everything needed to run the physical buzzer over USB Web Serial (115200 baud)</p>
+        </div>
+        <button id="closeDocsBtn" type="button" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center cursor-pointer" aria-label="Close guide">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
+            <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="px-5 pt-3 border-b border-slate-800 flex flex-wrap gap-1.5 bg-slate-950/40">
+        <button type="button" data-doc-tab="firmware" class="doc-tab px-3 py-2 rounded-t-lg text-xs font-bold bg-cyan-500/20 text-cyan-300 border-b-2 border-cyan-400 cursor-pointer">1. Code Editor (.ino)</button>
+        <button type="button" data-doc-tab="flasher" class="doc-tab px-3 py-2 rounded-t-lg text-xs font-bold text-slate-400 hover:text-white border-b-2 border-transparent cursor-pointer">2. Direct USB Flasher</button>
+        <button type="button" data-doc-tab="wiring" class="doc-tab px-3 py-2 rounded-t-lg text-xs font-bold text-slate-400 hover:text-white border-b-2 border-transparent cursor-pointer">3. Wiring Diagram</button>
+        <button type="button" data-doc-tab="serial" class="doc-tab px-3 py-2 rounded-t-lg text-xs font-bold text-slate-400 hover:text-white border-b-2 border-transparent cursor-pointer">4. Serial Protocol</button>
+        <button type="button" data-doc-tab="testing" class="doc-tab px-3 py-2 rounded-t-lg text-xs font-bold text-slate-400 hover:text-white border-b-2 border-transparent cursor-pointer">5. Testing Checklist</button>
+      </div>
+
+      <div class="p-5 overflow-y-auto custom-scroll flex-1 text-sm text-slate-200">
+        <div id="tab-firmware" class="doc-panel space-y-3">
+          <div class="rounded-xl bg-slate-950/80 border border-slate-800 p-3 grid grid-cols-2 sm:grid-cols-5 gap-2.5 text-xs">
+            <label class="flex flex-col gap-1">
+              <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Buzzer GPIO</span>
+              <select id="cfgBuzzerPin" class="rounded-lg bg-slate-900 border border-slate-700 px-2 py-1.5 text-cyan-200 font-mono-tech focus:outline-none focus:border-cyan-400">
+                <option value="25" selected>GPIO 25</option><option value="26">GPIO 26</option><option value="27">GPIO 27</option><option value="14">GPIO 14</option><option value="12">GPIO 12</option><option value="13">GPIO 13</option><option value="32">GPIO 32</option><option value="33">GPIO 33</option><option value="4">GPIO 4</option><option value="5">GPIO 5</option><option value="18">GPIO 18</option><option value="19">GPIO 19</option>
+              </select>
+            </label>
+            <label class="flex flex-col gap-1">
+              <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Buzzer Type</span>
+              <select id="cfgBuzzerType" class="rounded-lg bg-slate-900 border border-slate-700 px-2 py-1.5 text-cyan-200 focus:outline-none focus:border-cyan-400">
+                <option value="active" selected>Active (HIGH/LOW)</option><option value="passive">Passive (Tone Hz)</option>
+              </select>
+            </label>
+            <label class="flex flex-col gap-1">
+              <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Trigger Logic</span>
+              <select id="cfgActiveHigh" class="rounded-lg bg-slate-900 border border-slate-700 px-2 py-1.5 text-cyan-200 focus:outline-none focus:border-cyan-400">
+                <option value="true" selected>Active HIGH</option><option value="false">Active LOW</option>
+              </select>
+            </label>
+            <label class="flex flex-col gap-1">
+              <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Tone Freq (Hz)</span>
+              <input id="cfgToneHz" type="number" min="200" max="8000" step="100" value="2400" class="rounded-lg bg-slate-900 border border-slate-700 px-2 py-1.5 text-cyan-200 font-mono-tech focus:outline-none focus:border-cyan-400" />
+            </label>
+            <label class="flex flex-col gap-1">
+              <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Auto-Off (sec)</span>
+              <input id="cfgMaxSec" type="number" min="3" max="60" step="1" value="15" class="rounded-lg bg-slate-900 border border-slate-700 px-2 py-1.5 text-cyan-200 font-mono-tech focus:outline-none focus:border-cyan-400" />
+            </label>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <p class="text-xs text-slate-300">Edit the ESP32 sketch live below. Compile to <code class="text-cyan-300">.bin</code> in Arduino IDE (<em>Sketch &rarr; Export Compiled Binary</em>), then flash straight over USB in Tab 2.</p>
+            <div class="flex flex-wrap items-center gap-2">
+              <button id="resetFirmwareBtn" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 cursor-pointer">Reset Default</button>
+              <button id="copyFirmwareBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-cyan-500 hover:bg-cyan-400 text-slate-950 cursor-pointer">Copy Sketch</button>
+              <button id="downloadFirmwareBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 text-cyan-200 border border-cyan-500/30 cursor-pointer">Download .ino</button>
+              <button id="goToFlasherBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-500 hover:bg-emerald-400 text-slate-950 cursor-pointer">Open USB Flasher &rarr;</button>
+            </div>
+          </div>
+
+          <textarea id="firmwareCodeEditor" spellcheck="false" aria-label="ESP32 Arduino C++ Firmware Editor" class="w-full h-72 rounded-xl bg-slate-950 border border-slate-800 focus:border-cyan-400/70 focus:outline-none p-4 custom-scroll font-mono-tech text-[11.5px] leading-relaxed text-cyan-100 resize-y whitespace-pre"></textarea>
+        </div>
+
+        <div id="tab-flasher" class="doc-panel hidden space-y-3.5 text-xs">
+          <div class="rounded-xl bg-cyan-950/35 border border-cyan-500/35 p-3 text-cyan-100 leading-relaxed">
+            <strong>Direct USB Flashing (Web Serial + esptool-js):</strong> Flash any compiled ESP32 <code class="text-cyan-300">.bin</code> firmware directly from Chrome or Edge without leaving this app.
+          </div>
+          <div class="grid sm:grid-cols-2 gap-3">
+            <div class="rounded-xl bg-slate-950/85 border border-dashed border-cyan-500/40 p-4 flex flex-col justify-between gap-2.5">
+              <div>
+                <div class="font-bold text-cyan-300 text-xs uppercase tracking-wider">1. Select Compiled Firmware (.bin)</div>
+                <p id="binFileSummary" class="text-slate-400 mt-1">No binary loaded. Choose a <code>.ino.bin</code> or <code>.merged.bin</code> file.</p>
+              </div>
+              <div class="flex items-center gap-2">
+                <label class="px-3.5 py-2 rounded-lg text-xs font-bold bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-200 border border-cyan-400/40 cursor-pointer inline-flex items-center gap-1.5">
+                  <span>Choose .bin File</span>
+                  <input id="binFileInput" type="file" accept=".bin" class="hidden" />
+                </label>
+                <button id="clearBinBtn" type="button" class="hidden px-2.5 py-2 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-300 cursor-pointer">Clear</button>
+              </div>
+            </div>
+            <div class="rounded-xl bg-slate-950/85 border border-slate-800 p-4 space-y-2.5">
+              <div class="font-bold text-cyan-300 text-xs uppercase tracking-wider">2. Flash Parameters</div>
+              <div class="grid grid-cols-2 gap-2">
+                <label class="flex flex-col gap-1">
+                  <span class="text-[10px] uppercase tracking-wider text-slate-400 font-bold">Flash Offset</span>
+                  <select id="flashOffsetSelect" class="rounded-lg bg-slate-900 border border-slate-700 px-2 py-1.5 text-cyan-200 font-mono-tech">
+                    <option value="0x10000" selected>0x10000 (App .ino.bin)</option><option value="0x0">0x0 (Merged .bin)</option><option value="custom">Custom Hex...</option>
+                  </select>
+                </label>
+                <label class="flex flex-col gap-1">
+                  <span class="text-[10px] uppercase tracking-wider text-slate-400 font-bold">Upload Baud</span>
+                  <select id="flashBaudSelect" class="rounded-lg bg-slate-900 border border-slate-700 px-2 py-1.5 text-cyan-200 font-mono-tech">
+                    <option value="115200">115200 (Safe)</option><option value="460800" selected>460800 (Fast)</option><option value="921600">921600 (Turbo)</option>
+                  </select>
+                </label>
+              </div>
+              <div id="customOffsetRow" class="hidden">
+                <input id="customOffsetInput" type="text" value="0x10000" placeholder="0x10000" class="w-full rounded-lg bg-slate-900 border border-slate-700 px-2.5 py-1.5 text-cyan-200 font-mono-tech text-xs" />
+              </div>
+              <label class="inline-flex items-center gap-2 text-slate-300 cursor-pointer select-none pt-0.5">
+                <input id="eraseBeforeFlashChk" type="checkbox" class="rounded border-slate-600 bg-slate-900 text-cyan-400" />
+                <span>Erase entire flash before writing</span>
+              </label>
+            </div>
+          </div>
+          <div class="rounded-xl bg-slate-950/85 border border-slate-800 p-3.5 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex flex-wrap items-center gap-2">
+                <button id="flashBinBtn" type="button" disabled class="px-4 py-2 rounded-xl text-xs font-extrabold uppercase tracking-wider bg-emerald-500 hover:bg-emerald-400 disabled:bg-slate-800 disabled:text-slate-500 disabled:cursor-not-allowed text-slate-950 transition-all cursor-pointer">Flash .bin to ESP32</button>
+                <button id="detectChipBtn" type="button" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-200 border border-cyan-500/40 transition-all cursor-pointer">Detect ESP32 Chip</button>
+                <button id="eraseFlashBtn" type="button" class="px-3 py-2 rounded-xl text-xs font-bold bg-rose-950/70 hover:bg-rose-900/80 text-rose-300 border border-rose-500/40 transition-all cursor-pointer">Erase Flash</button>
+              </div>
+              <span id="flashStatusLabel" class="font-mono-tech text-[11px] font-bold text-slate-400">IDLE</span>
+            </div>
+            <div class="w-full h-2.5 rounded-full bg-slate-900 border border-slate-800 overflow-hidden">
+              <div id="flashProgressBar" class="h-full bg-gradient-to-r from-cyan-400 to-emerald-400 w-0 transition-all duration-100"></div>
+            </div>
+            <div id="flashConsole" class="rounded-xl bg-black/75 border border-slate-800 p-3 h-36 overflow-y-auto custom-scroll font-mono-tech text-[11px] leading-relaxed text-slate-300 whitespace-pre-wrap">[FLASHER] Ready. Tip: Hold the ESP32 BOOT button if auto-reset does not enter download mode.</div>
+          </div>
+        </div>
+
+        <div id="tab-wiring" class="doc-panel hidden space-y-4">
+          <div class="rounded-xl bg-slate-950/90 border border-slate-800 p-4 flex justify-center">
+            <svg viewBox="0 0 640 240" class="w-full max-w-2xl h-auto" role="img" aria-label="ESP32 to Buzzer wiring diagram">
+              <defs><pattern id="wgrid" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M 20 0 L 0 0 0 20" fill="none" stroke="rgba(56,189,248,0.08)" stroke-width="1"/></pattern></defs>
+              <rect width="640" height="240" rx="12" fill="#070d1f" /><rect width="640" height="240" rx="12" fill="url(#wgrid)" />
+              <rect x="20" y="96" width="66" height="48" rx="6" fill="#1e293b" stroke="#64748b" stroke-width="2"/><text x="53" y="124" fill="#cbd5e1" font-size="12" font-family="monospace" text-anchor="middle" font-weight="bold">USB PC</text>
+              <line x1="86" y1="120" x2="128" y2="120" stroke="#38bdf8" stroke-width="4"/>
+              <rect x="128" y="34" width="180" height="172" rx="10" fill="#0f172a" stroke="#38bdf8" stroke-width="2.5"/><rect x="148" y="54" width="64" height="52" rx="4" fill="#334155" stroke="#94a3b8" stroke-width="1.5"/>
+              <text x="180" y="84" fill="#e2e8f0" font-size="11" font-family="monospace" text-anchor="middle" font-weight="bold">ESP32</text><text x="218" y="184" fill="#94a3b8" font-size="11" font-family="monospace" text-anchor="middle">DevKit V1 (3.3V)</text>
+              <circle cx="308" cy="86" r="6" fill="#f59e0b"/><text x="294" y="90" fill="#fbbf24" font-size="12" font-family="monospace" text-anchor="end" font-weight="bold">GPIO 25</text>
+              <circle cx="308" cy="154" r="6" fill="#94a3b8"/><text x="294" y="158" fill="#cbd5e1" font-size="12" font-family="monospace" text-anchor="end" font-weight="bold">GND</text>
+              <path d="M 314 86 L 470 86 L 470 96" fill="none" stroke="#f59e0b" stroke-width="3.5"/><text x="392" y="76" fill="#fbbf24" font-size="11" font-family="monospace" text-anchor="middle">3.3V Signal (+)</text>
+              <path d="M 314 154 L 470 154 L 470 144" fill="none" stroke="#94a3b8" stroke-width="3.5"/><text x="392" y="172" fill="#94a3b8" font-size="11" font-family="monospace" text-anchor="middle">Ground (-)</text>
+              <circle cx="520" cy="120" r="46" fill="#111827" stroke="#ff2e55" stroke-width="2.5"/><circle cx="520" cy="120" r="14" fill="#030712" stroke="#475569" stroke-width="2"/>
+              <text x="520" y="92" fill="#fda4af" font-size="11" font-family="monospace" text-anchor="middle" font-weight="bold">BUZZER</text><text x="520" y="152" fill="#94a3b8" font-size="10" font-family="monospace" text-anchor="middle">3.3V Active</text>
+              <line x1="470" y1="96" x2="482" y2="104" stroke="#f59e0b" stroke-width="3"/><text x="462" y="104" fill="#fbbf24" font-size="14" font-weight="bold">+</text>
+              <line x1="470" y1="144" x2="482" y2="136" stroke="#94a3b8" stroke-width="3"/><text x="462" y="144" fill="#cbd5e1" font-size="14" font-weight="bold">-</text>
+            </svg>
+          </div>
+          <div class="grid sm:grid-cols-2 gap-3 text-xs">
+            <div class="rounded-xl bg-slate-950/75 border border-slate-800 p-3.5 space-y-1.5">
+              <h3 class="font-bold text-cyan-300">Direct Wiring (3.3V Active Buzzer)</h3>
+              <ul class="list-disc pl-4 space-y-1 text-slate-300">
+                <li><strong>ESP32 GPIO 25</strong> &rarr; Buzzer <strong>Positive (+)</strong> long leg.</li>
+                <li><strong>ESP32 GND</strong> &rarr; Buzzer <strong>Negative (-)</strong> short leg.</li>
+                <li><strong>USB Cable</strong> &rarr; Connect ESP32 to your computer (data-capable USB cable).</li>
+              </ul>
+            </div>
+            <div class="rounded-xl bg-slate-950/75 border border-slate-800 p-3.5 space-y-1.5">
+              <h3 class="font-bold text-amber-300">5V / High-Current Buzzer Tip</h3>
+              <ul class="list-disc pl-4 space-y-1 text-slate-300">
+                <li>If your buzzer draws &gt;20 mA, drive it through an <strong>NPN transistor (2N2222 / BC547)</strong> with a 1 k&Omega; base resistor on GPIO 25.</li>
+                <li>For a <strong>passive buzzer</strong>, set <code class="text-cyan-300">USE_PASSIVE_BUZZER true</code> in the firmware to output a 2400 Hz tone.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+
+        <div id="tab-serial" class="doc-panel hidden space-y-3 text-xs">
+          <div class="rounded-xl bg-slate-950/75 border border-slate-800 overflow-hidden">
+            <table class="w-full text-left border-collapse">
+              <thead><tr class="bg-slate-900/90 text-cyan-300 border-b border-slate-800"><th class="px-3.5 py-2.5 font-bold">Command</th><th class="px-3.5 py-2.5 font-bold">ESP32 Action</th><th class="px-3.5 py-2.5 font-bold">ESP32 Reply</th></tr></thead>
+              <tbody class="divide-y divide-slate-800/80 text-slate-300">
+                <tr><td class="px-3.5 py-2.5 font-mono-tech text-rose-400 font-bold">BUZZ_ON\n</td><td class="px-3.5 py-2.5">Activates physical buzzer on GPIO 25 (sent once on collision start)</td><td class="px-3.5 py-2.5 font-mono-tech text-emerald-300">OK:BUZZ_ON</td></tr>
+                <tr><td class="px-3.5 py-2.5 font-mono-tech text-cyan-300 font-bold">BUZZ_OFF\n</td><td class="px-3.5 py-2.5">Stops physical buzzer immediately (sent once when contact ends)</td><td class="px-3.5 py-2.5 font-mono-tech text-emerald-300">OK:BUZZ_OFF</td></tr>
+                <tr><td class="px-3.5 py-2.5 font-mono-tech text-amber-300 font-bold">RESET\n</td><td class="px-3.5 py-2.5">Stops buzzer and resets hardware output state (restart/end/init)</td><td class="px-3.5 py-2.5 font-mono-tech text-emerald-300">OK:RESET</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div id="tab-testing" class="doc-panel hidden space-y-2.5 text-xs text-slate-300">
+          <ol class="list-decimal pl-5 space-y-2 leading-relaxed">
+            <li><strong>Flash Firmware:</strong> Upload <code class="text-cyan-300">esp32_buzzer_wire.ino</code> in Arduino IDE, then <strong>close the Arduino Serial Monitor</strong>.</li>
+            <li><strong>Connect via Web Serial:</strong> Click <strong>CONNECT ESP32</strong> in Chrome or Edge and select your ESP32 USB port.</li>
+            <li><strong>Hardware Pulse Test:</strong> Click <strong>Test Buzzer (0.35s)</strong>. Confirm the physical ESP32 buzzer beeps while your computer speakers stay silent.</li>
+            <li><strong>Collision Check:</strong> Click <strong>START</strong> and drag the ring off the wire to verify instant physical buzzer collision alerts.</li>
+          </ol>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      function buildFirmwareSource({ buzzerPin = 25, usePassive = false, activeHigh = true, toneHz = 2400, maxSec = 15 } = {}) {
+        return `/*
+ * Virtual Buzzer Wire Challenge - ESP32 Firmware
+ * Serial: 115200 baud, LF ('\\n') terminated commands
+ * Commands: BUZZ_ON, BUZZ_OFF, RESET
+ */
+#include <Arduino.h>
+
+#define BUZZER_PIN          ${buzzerPin}
+#define STATUS_LED_PIN      2
+#define SERIAL_BAUD_RATE    115200
+#define BUZZER_ACTIVE_HIGH  ${activeHigh ? 'true' : 'false'}
+#define USE_PASSIVE_BUZZER  ${usePassive ? 'true' : 'false'}
+#define PASSIVE_TONE_HZ     ${toneHz}
+#define MAX_BUZZ_DURATION_MS ${maxSec * 1000}UL
+
+static const size_t CMD_BUFFER_SIZE = 32;
+char cmdBuffer[CMD_BUFFER_SIZE];
+size_t cmdIndex = 0;
+bool buzzerState = false;
+unsigned long buzzerOnTimestamp = 0;
+
+void setBuzzer(bool active) {
+  buzzerState = active;
+  if (active) {
+    buzzerOnTimestamp = millis();
+    digitalWrite(STATUS_LED_PIN, HIGH);
+    if (USE_PASSIVE_BUZZER) tone(BUZZER_PIN, PASSIVE_TONE_HZ);
+    else digitalWrite(BUZZER_PIN, BUZZER_ACTIVE_HIGH ? HIGH : LOW);
+  } else {
+    digitalWrite(STATUS_LED_PIN, LOW);
+    if (USE_PASSIVE_BUZZER) noTone(BUZZER_PIN);
+    else digitalWrite(BUZZER_PIN, BUZZER_ACTIVE_HIGH ? LOW : HIGH);
+  }
+}
+
+void processCommand(const char* rawCmd) {
+  if (strcmp(rawCmd, "BUZZ_ON") == 0) { if (!buzzerState) setBuzzer(true); Serial.println("OK:BUZZ_ON"); }
+  else if (strcmp(rawCmd, "BUZZ_OFF") == 0) { if (buzzerState) setBuzzer(false); Serial.println("OK:BUZZ_OFF"); }
+  else if (strcmp(rawCmd, "RESET") == 0) { setBuzzer(false); Serial.println("OK:RESET"); }
+  else if (strcmp(rawCmd, "PING") == 0) { Serial.println("PONG"); }
+}
+
+void setup() {
+  digitalWrite(BUZZER_PIN, BUZZER_ACTIVE_HIGH ? LOW : HIGH);
+  digitalWrite(STATUS_LED_PIN, LOW);
+  pinMode(BUZZER_PIN, OUTPUT);
+  pinMode(STATUS_LED_PIN, OUTPUT);
+  setBuzzer(false);
+  Serial.begin(SERIAL_BAUD_RATE);
+  while (Serial.available() > 0) Serial.read();
+  Serial.println("READY:VIRTUAL_BUZZER_WIRE");
+}
+
+void loop() {
+  while (Serial.available() > 0) {
+    char c = (char)Serial.read();
+    if (c == '\\n' || c == '\\r') {
+      if (cmdIndex > 0) { cmdBuffer[cmdIndex] = '\\0'; processCommand(cmdBuffer); cmdIndex = 0; }
+    } else if (cmdIndex < CMD_BUFFER_SIZE - 1) {
+      cmdBuffer[cmdIndex++] = c;
+    } else { cmdIndex = 0; }
+  }
+  if (buzzerState && (millis() - buzzerOnTimestamp >= MAX_BUZZ_DURATION_MS)) {
+    setBuzzer(false);
+    Serial.println("SAFETY:AUTO_OFF");
+  }
+}
+`;
+      }
+
+      const dom = {
+        usbStatusBadge: document.getElementById('usbStatusBadge'),
+        usbStatusDot: document.getElementById('usbStatusDot'),
+        usbStatusText: document.getElementById('usbStatusText'),
+        connectBtn: document.getElementById('connectBtn'),
+        connectBtnLabel: document.getElementById('connectBtnLabel'),
+        overlayConnectBtn: document.getElementById('overlayConnectBtn'),
+        reconnectBtn: document.getElementById('reconnectBtn'),
+        browserWarning: document.getElementById('browserWarning'),
+        livesContainer: document.getElementById('livesContainer'),
+        timerDisplay: document.getElementById('timerDisplay'),
+        mistakesDisplay: document.getElementById('mistakesDisplay'),
+        scoreDisplay: document.getElementById('scoreDisplay'),
+        diffBtns: Array.from(document.querySelectorAll('.diff-btn')),
+        startBtn: document.getElementById('startBtn'),
+        restartBtn: document.getElementById('restartBtn'),
+        arenaWrapper: document.getElementById('arenaWrapper'),
+        arenaStatePill: document.getElementById('arenaStatePill'),
+        buzzerSignalPill: document.getElementById('buzzerSignalPill'),
+        progressBarFill: document.getElementById('progressBarFill'),
+        progressPercent: document.getElementById('progressPercent'),
+        canvas: document.getElementById('gameCanvas'),
+        hardwareGateOverlay: document.getElementById('hardwareGateOverlay'),
+        disconnectOverlay: document.getElementById('disconnectOverlay'),
+        disconnectReason: document.getElementById('disconnectReason'),
+        resultOverlay: document.getElementById('resultOverlay'),
+        resultCard: document.getElementById('resultCard'),
+        resultBadge: document.getElementById('resultBadge'),
+        resultTitle: document.getElementById('resultTitle'),
+        resultSubtitle: document.getElementById('resultSubtitle'),
+        resTime: document.getElementById('resTime'),
+        resMistakes: document.getElementById('resMistakes'),
+        resScore: document.getElementById('resScore'),
+        playAgainBtn: document.getElementById('playAgainBtn'),
+        closeResultBtn: document.getElementById('closeResultBtn'),
+        lastCmdSummary: document.getElementById('lastCmdSummary'),
+        testBuzzerBtn: document.getElementById('testBuzzerBtn'),
+        sendResetBtn: document.getElementById('sendResetBtn'),
+        toggleLogBtn: document.getElementById('toggleLogBtn'),
+        serialLogPanel: document.getElementById('serialLogPanel'),
+        toastContainer: document.getElementById('toastContainer'),
+        openDocsBtn: document.getElementById('openDocsBtn'),
+        overlayDocsBtn: document.getElementById('overlayDocsBtn'),
+        docsModal: document.getElementById('docsModal'),
+        closeDocsBtn: document.getElementById('closeDocsBtn'),
+        docTabs: Array.from(document.querySelectorAll('.doc-tab')),
+        docPanels: Array.from(document.querySelectorAll('.doc-panel')),
+        firmwareCodeEditor: document.getElementById('firmwareCodeEditor'),
+        cfgBuzzerPin: document.getElementById('cfgBuzzerPin'),
+        cfgBuzzerType: document.getElementById('cfgBuzzerType'),
+        cfgActiveHigh: document.getElementById('cfgActiveHigh'),
+        cfgToneHz: document.getElementById('cfgToneHz'),
+        cfgMaxSec: document.getElementById('cfgMaxSec'),
+        resetFirmwareBtn: document.getElementById('resetFirmwareBtn'),
+        copyFirmwareBtn: document.getElementById('copyFirmwareBtn'),
+        downloadFirmwareBtn: document.getElementById('downloadFirmwareBtn'),
+        goToFlasherBtn: document.getElementById('goToFlasherBtn'),
+        binFileInput: document.getElementById('binFileInput'),
+        binFileSummary: document.getElementById('binFileSummary'),
+        clearBinBtn: document.getElementById('clearBinBtn'),
+        flashOffsetSelect: document.getElementById('flashOffsetSelect'),
+        customOffsetRow: document.getElementById('customOffsetRow'),
+        customOffsetInput: document.getElementById('customOffsetInput'),
+        flashBaudSelect: document.getElementById('flashBaudSelect'),
+        eraseBeforeFlashChk: document.getElementById('eraseBeforeFlashChk'),
+        flashBinBtn: document.getElementById('flashBinBtn'),
+        detectChipBtn: document.getElementById('detectChipBtn'),
+        eraseFlashBtn: document.getElementById('eraseFlashBtn'),
+        flashStatusLabel: document.getElementById('flashStatusLabel'),
+        flashProgressBar: document.getElementById('flashProgressBar'),
+        flashConsole: document.getElementById('flashConsole')
+      };
+
+      const ctx = dom.canvas.getContext('2d');
+
+      function showToast(message, type = 'info') {
+        const el = document.createElement('div');
+        const palette = {
+          info: 'bg-slate-900/95 border-cyan-500/40 text-cyan-100',
+          success: 'bg-emerald-950/95 border-emerald-500/50 text-emerald-200',
+          error: 'bg-rose-950/95 border-rose-500/60 text-rose-200',
+          warn: 'bg-amber-950/95 border-amber-500/50 text-amber-200'
+        };
+        el.className = `pointer-events-auto px-3.5 py-2.5 rounded-xl border text-xs font-semibold shadow-xl backdrop-blur-md transition-all ${palette[type] || palette.info}`;
+        el.textContent = message;
+        dom.toastContainer.appendChild(el);
+        setTimeout(() => { el.style.opacity = '0'; el.style.transform = 'translateY(6px)'; setTimeout(() => el.remove(), 220); }, 3200);
+      }
+
+      function formatTime(ms) {
+        const clamped = Math.max(0, ms);
+        const mins = Math.floor(clamped / 60000);
+        const secs = Math.floor((clamped % 60000) / 1000);
+        const centis = Math.floor((clamped % 1000) / 10);
+        return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}.${String(centis).padStart(2, '0')}`;
+      }
+
+      function logSerial(direction, text) {
+        const now = new Date();
+        const ts = now.toTimeString().slice(0, 8);
+        const row = document.createElement('div');
+        const color = direction === 'TX' ? 'text-cyan-300' : direction === 'RX' ? 'text-emerald-300' : direction === 'ERR' ? 'text-rose-400' : 'text-slate-400';
+        row.className = color;
+        row.textContent = `[${ts}] [${direction}] ${text}`;
+        dom.serialLogPanel.appendChild(row);
+        while (dom.serialLogPanel.children.length > 80) dom.serialLogPanel.removeChild(dom.serialLogPanel.firstChild);
+        dom.serialLogPanel.scrollTop = dom.serialLogPanel.scrollHeight;
+        if (direction === 'TX' || direction === 'ERR') dom.lastCmdSummary.textContent = `${direction}: ${text}`;
+      }
+
+      class ESP32SerialController {
+        constructor() {
+          this.port = null; this.writer = null; this.reader = null; this.readLoopActive = false;
+          this.status = 'uninitialized'; this.buzzerActive = false; this.writeChain = Promise.resolve();
+          this.encoder = new TextEncoder(); this.decoder = new TextDecoder();
+          this.fatalBuzzTimeout = null; this.testBuzzTimeout = null;
+          if ('serial' in navigator) {
+            navigator.serial.addEventListener('disconnect', (event) => {
+              if (this.port && event.target === this.port) this.handleConnectionLost('ESP32 USB cable was unplugged.');
+            });
+          }
+        }
+        isSupported() { return 'serial' in navigator; }
+        isConnected() { return this.status === 'connected' && this.port !== null && this.writer !== null; }
+        async connect() {
+          if (!this.isSupported()) { showToast('Web Serial API is not supported in this browser. Use Chrome or Edge.', 'error'); return false; }
+          try {
+            const port = await navigator.serial.requestPort();
+            await port.open({ baudRate: 115200 });
+            this.port = port; this.writer = port.writable.getWriter(); this.buzzerActive = false;
+            this.setStatus('connected');
+            logSerial('SYS', 'Connected to ESP32 at 115200 baud.');
+            showToast('ESP32 connected at 115200 baud!', 'success');
+            this.startReadLoop();
+            await this.sendRawCommand('BUZZ_OFF');
+            await this.sendRawCommand('RESET');
+            setTimeout(() => { if (this.isConnected() && !this.buzzerActive) this.sendRawCommand('RESET'); }, 350);
+            return true;
+          } catch (err) {
+            if (err && err.name === 'NotFoundError') return false;
+            logSerial('ERR', `Connection failed: ${err.message || err}`);
+            showToast(`Could not connect to ESP32: ${err.message || 'Port busy or unavailable'}`, 'error');
+            return false;
+          }
+        }
+        async disconnect(manual = true) {
+          this.clearTimers();
+          if (this.isConnected()) {
+            try { this.buzzerActive = false; updateBuzzerPill(false); await this.sendRawCommand('BUZZ_OFF'); await this.sendRawCommand('RESET'); } catch (_) {}
+          }
+          await this.teardownStreams();
+          this.setStatus('disconnected');
+          if (manual) { logSerial('SYS', 'Disconnected from ESP32.'); showToast('ESP32 disconnected. Buzzer output stopped.', 'warn'); }
+          onHardwareDisconnected(manual ? 'ESP32 was manually disconnected.' : 'USB serial link closed.');
+        }
+        async handleConnectionLost(reason) {
+          if (this.status === 'disconnected' && !this.port) return;
+          this.clearTimers(); this.buzzerActive = false; updateBuzzerPill(false);
+          await this.teardownStreams(); this.setStatus('disconnected');
+          logSerial('ERR', `Connection lost: ${reason}`);
+          onHardwareDisconnected(reason);
+        }
+        async teardownStreams() {
+          this.readLoopActive = false;
+          if (this.reader) { try { await this.reader.cancel(); } catch (_) {} try { this.reader.releaseLock(); } catch (_) {} this.reader = null; }
+          if (this.writer) { try { this.writer.releaseLock(); } catch (_) {} this.writer = null; }
+          if (this.port) { try { await this.port.close(); } catch (_) {} this.port = null; }
+        }
+        async startReadLoop() {
+          if (!this.port || !this.port.readable) return;
+          this.readLoopActive = true; this.reader = this.port.readable.getReader();
+          let rxBuffer = '';
+          try {
+            while (this.readLoopActive) {
+              const { value, done } = await this.reader.read();
+              if (done) break;
+              if (value) {
+                rxBuffer += this.decoder.decode(value, { stream: true });
+                const lines = rxBuffer.split(/\r?\n/); rxBuffer = lines.pop() || '';
+                for (const line of lines) { const trimmed = line.trim(); if (trimmed) logSerial('RX', trimmed); }
+              }
+            }
+          } catch (err) { if (this.readLoopActive) this.handleConnectionLost(`Serial read error (${err.message || 'device removed'}).`); }
+        }
+        sendRawCommand(cmd) {
+          if (!this.isConnected()) return Promise.resolve(false);
+          const payload = this.encoder.encode(`${cmd}\n`);
+          this.writeChain = this.writeChain.then(async () => {
+            if (!this.writer) return false;
+            await this.writer.write(payload); logSerial('TX', cmd); return true;
+          }).catch((err) => { this.handleConnectionLost(`Serial write error (${err.message || 'link lost'}).`); return false; });
+          return this.writeChain;
+        }
+        setBuzzer(shouldBuzz) {
+          if (!this.isConnected() || shouldBuzz === this.buzzerActive) return;
+          this.buzzerActive = shouldBuzz; updateBuzzerPill(shouldBuzz);
+          this.sendRawCommand(shouldBuzz ? 'BUZZ_ON' : 'BUZZ_OFF');
+        }
+        forceSilenceAndReset() {
+          this.clearTimers();
+          if (!this.isConnected()) { this.buzzerActive = false; updateBuzzerPill(false); return; }
+          if (this.buzzerActive) { this.buzzerActive = false; updateBuzzerPill(false); this.sendRawCommand('BUZZ_OFF'); }
+          this.sendRawCommand('RESET');
+        }
+        pulseFatalBuzz(durationMs = 350) {
+          this.clearTimers(); if (!this.isConnected()) return;
+          this.setBuzzer(true);
+          this.fatalBuzzTimeout = setTimeout(() => { this.fatalBuzzTimeout = null; if (this.isConnected()) { this.setBuzzer(false); this.sendRawCommand('RESET'); } }, durationMs);
+        }
+        pulseTestBuzz(durationMs = 350) {
+          this.clearTimers(); if (!this.isConnected()) return;
+          this.setBuzzer(true);
+          this.testBuzzTimeout = setTimeout(() => { this.testBuzzTimeout = null; if (this.isConnected()) this.setBuzzer(false); }, durationMs);
+        }
+        clearTimers() {
+          if (this.fatalBuzzTimeout) { clearTimeout(this.fatalBuzzTimeout); this.fatalBuzzTimeout = null; }
+          if (this.testBuzzTimeout) { clearTimeout(this.testBuzzTimeout); this.testBuzzTimeout = null; }
+        }
+        setStatus(newStatus) { this.status = newStatus; updateHardwareStatusUI(newStatus); }
+      }
+
+      const esp32 = new ESP32SerialController();
+
+      const DIFFICULTIES = {
+        easy: { label: 'Easy', wireHalfWidth: 5, ringInnerRadius: 27, ringThickness: 6.5, scoreMultiplier: 1.0, points: [[0.09, 0.56], [0.24, 0.34], [0.44, 0.66], [0.64, 0.34], [0.80, 0.56], [0.91, 0.48]] },
+        intermediate: { label: 'Intermediate', wireHalfWidth: 4.5, ringInnerRadius: 20, ringThickness: 6, scoreMultiplier: 1.6, points: [[0.08, 0.64], [0.18, 0.28], [0.31, 0.72], [0.44, 0.26], [0.57, 0.68], [0.70, 0.28], [0.81, 0.66], [0.92, 0.42]] },
+        expert: { label: 'Expert', wireHalfWidth: 4, ringInnerRadius: 15, ringThickness: 5.5, scoreMultiplier: 2.4, points: [[0.07, 0.70], [0.14, 0.24], [0.23, 0.76], [0.33, 0.22], [0.43, 0.74], [0.53, 0.24], [0.63, 0.78], [0.73, 0.24], [0.83, 0.72], [0.93, 0.36]] }
+      };
+
+      function sampleTrackSpline(normPoints, width, height, samplesPerSegment = 48) {
+        const pts = normPoints.map(([nx, ny]) => ({ x: nx * width, y: ny * height }));
+        const sampled = [];
+        for (let i = 0; i < pts.length - 1; i++) {
+          const p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(pts.length - 1, i + 2)];
+          for (let s = 0; s < samplesPerSegment; s++) {
+            const t = s / samplesPerSegment, t2 = t * t, t3 = t2 * t;
+            const x = 0.5 * ((2 * p1.x) + (-p0.x + p2.x) * t + (2 * p0.x - 5 * p1.x + 4 * p2.x - p3.x) * t2 + (-p0.x + 3 * p1.x - 3 * p2.x + p3.x) * t3);
+            const y = 0.5 * ((2 * p1.y) + (-p0.y + p2.y) * t + (2 * p0.y - 5 * p1.y + 4 * p2.y - p3.y) * t2 + (-p0.y + 3 * p1.y - 3 * p2.y + p3.y) * t3);
+            sampled.push({ x, y });
+          }
+        }
+        sampled.push(pts[pts.length - 1]);
+        return sampled;
+      }
+
+      function distPointToSegment(px, py, ax, ay, bx, by) {
+        const dx = bx - ax, dy = by - ay, lenSq = dx * dx + dy * dy;
+        let t = lenSq > 0 ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / lenSq)) : 0;
+        const cx = ax + t * dx, cy = ay + t * dy;
+        return { dist: Math.hypot(px - cx, py - cy), cx, cy };
+      }
+
+      const state = {
+        difficulty: 'easy', phase: 'idle', lives: 3, maxLives: 3, mistakes: 0, score: 0,
+        startTimeMs: 0, elapsedMs: 0, isDragging: false, activePointerId: null,
+        dragOffsetX: 0, dragOffsetY: 0, hasLeftStartPad: false, isColliding: false,
+        trackProgressIdx: 0, wirePoints: [], ring: { x: 0, y: 0 }, nearestWirePt: { x: 0, y: 0 },
+        sparks: [], scaleFactor: 1, canvasWidth: 800, canvasHeight: 450, rafId: null
+      };
+
+      function getScaledMetrics() {
+        const cfg = DIFFICULTIES[state.difficulty], s = state.scaleFactor;
+        const wireHalfWidth = Math.max(3, cfg.wireHalfWidth * s);
+        const ringInnerRadius = Math.max(12, cfg.ringInnerRadius * s);
+        const ringThickness = Math.max(4.5, cfg.ringThickness * s);
+        return { wireHalfWidth, ringInnerRadius, ringThickness, safeClearance: Math.max(6, ringInnerRadius - wireHalfWidth) };
+      }
+
+      function rebuildTrack() {
+        const rect = dom.arenaWrapper.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const w = Math.max(300, Math.floor(rect.width)), h = Math.max(340, Math.floor(rect.height));
+        state.canvasWidth = w; state.canvasHeight = h;
+        state.scaleFactor = Math.max(0.68, Math.min(1.22, Math.min(w / 920, h / 460)));
+        dom.canvas.width = Math.floor(w * dpr); dom.canvas.height = Math.floor(h * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        state.wirePoints = sampleTrackSpline(DIFFICULTIES[state.difficulty].points, w, h, 46);
+        const idx = (state.phase === 'idle' || state.phase === 'ready' || state.trackProgressIdx === 0) ? 0 : Math.min(state.trackProgressIdx, state.wirePoints.length - 1);
+        state.trackProgressIdx = idx;
+        state.ring.x = state.wirePoints[idx].x; state.ring.y = state.wirePoints[idx].y;
+        state.nearestWirePt = { ...state.wirePoints[idx] };
+      }
+
+      function computeLiveScore() {
+        const cfg = DIFFICULTIES[state.difficulty];
+        const progressRatio = state.wirePoints.length > 1 ? state.trackProgressIdx / (state.wirePoints.length - 1) : 0;
+        const basePoints = Math.round(1000 * progressRatio * cfg.scoreMultiplier);
+        const lifeBonus = state.lives * Math.round(250 * cfg.scoreMultiplier);
+        const speedBonus = state.phase === 'won' ? Math.max(0, Math.round((45000 - state.elapsedMs) / 40 * cfg.scoreMultiplier)) : 0;
+        return Math.max(0, basePoints + lifeBonus + speedBonus - state.mistakes * 200);
+      }
+
+      function updateHUD() {
+        dom.livesContainer.querySelectorAll('.life-icon').forEach((icon, idx) => icon.classList.toggle('lost', idx >= state.lives));
+        dom.livesContainer.setAttribute('aria-label', `${state.lives} lives remaining`);
+        dom.timerDisplay.textContent = formatTime(state.elapsedMs);
+        dom.mistakesDisplay.textContent = String(state.mistakes);
+        dom.scoreDisplay.textContent = String(state.score);
+        const pct = state.wirePoints.length > 1 ? Math.round((state.trackProgressIdx / (state.wirePoints.length - 1)) * 100) : 0;
+        dom.progressBarFill.style.width = `${pct}%`; dom.progressPercent.textContent = `${pct}%`;
+      }
+
+      function updateBuzzerPill(active) {
+        if (active) {
+          dom.buzzerSignalPill.textContent = 'ESP32 BUZZER: ON';
+          dom.buzzerSignalPill.className = 'px-2.5 py-1 rounded-full bg-rose-950/90 border border-rose-500 text-[11px] font-mono-tech font-bold text-rose-300 glow-crimson';
+        } else {
+          dom.buzzerSignalPill.textContent = 'ESP32 BUZZER: OFF';
+          dom.buzzerSignalPill.className = 'px-2.5 py-1 rounded-full bg-slate-950/85 border border-slate-700 text-[11px] font-mono-tech font-bold text-slate-400';
+        }
+      }
+
+      function updateArenaStatePill(text, tone = 'cyan') {
+        const tones = { cyan: 'bg-slate-950/85 border-cyan-500/35 text-cyan-300', emerald: 'bg-emerald-950/90 border-emerald-500/50 text-emerald-300', crimson: 'bg-rose-950/90 border-rose-500/70 text-rose-300', amber: 'bg-amber-950/90 border-amber-500/50 text-amber-300' };
+        dom.arenaStatePill.textContent = text;
+        dom.arenaStatePill.className = `px-2.5 py-1 rounded-full border text-[11px] font-bold tracking-wider uppercase ${tones[tone] || tones.cyan}`;
+      }
+
+      function updateHardwareStatusUI(status) {
+        const connected = status === 'connected';
+        dom.usbStatusDot.className = status === 'connected' ? 'w-2.5 h-2.5 rounded-full status-dot-green shrink-0' : status === 'disconnected' ? 'w-2.5 h-2.5 rounded-full status-dot-red shrink-0' : 'w-2.5 h-2.5 rounded-full status-dot-grey shrink-0';
+        dom.usbStatusText.textContent = status === 'connected' ? 'ESP32 CONNECTED' : status === 'disconnected' ? 'ESP32 DISCONNECTED' : 'NOT INITIALIZED';
+        dom.usbStatusText.className = status === 'connected' ? 'text-emerald-300 tracking-wide' : status === 'disconnected' ? 'text-rose-400 tracking-wide' : 'text-slate-300 tracking-wide';
+        dom.connectBtnLabel.textContent = connected ? 'DISCONNECT' : (status === 'disconnected' ? 'RECONNECT ESP32' : 'CONNECT ESP32');
+        dom.connectBtn.className = connected
+          ? 'px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-bold tracking-wide bg-slate-800 hover:bg-rose-600 text-slate-200 hover:text-white border border-slate-700 transition-all flex items-center gap-1.5 cursor-pointer'
+          : 'px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-bold tracking-wide bg-cyan-500 hover:bg-cyan-400 text-slate-950 transition-all shadow-lg shadow-cyan-500/25 flex items-center gap-1.5 cursor-pointer';
+        dom.startBtn.disabled = !connected || state.phase === 'playing';
+        dom.restartBtn.disabled = !connected;
+        dom.testBuzzerBtn.disabled = !connected || state.phase === 'playing';
+        dom.sendResetBtn.disabled = !connected;
+        if (connected) {
+          dom.hardwareGateOverlay.classList.add('hidden'); dom.disconnectOverlay.classList.add('hidden');
+          if (state.phase === 'idle' || state.phase === 'disconnected') { state.phase = 'ready'; updateArenaStatePill('READY — PRESS START', 'emerald'); }
+        } else if (status === 'uninitialized') {
+          dom.hardwareGateOverlay.classList.remove('hidden'); dom.disconnectOverlay.classList.add('hidden');
+          updateArenaStatePill('ESP32 REQUIRED', 'amber');
+        }
+      }
+
+      function onHardwareDisconnected(reason) {
+        const wasPlaying = state.phase === 'playing';
+        state.isDragging = false; state.activePointerId = null; state.isColliding = false;
+        dom.arenaWrapper.classList.remove('collision-active'); dom.canvas.classList.remove('dragging');
+        state.phase = 'disconnected';
+        dom.hardwareGateOverlay.classList.add('hidden'); dom.resultOverlay.classList.add('hidden');
+        dom.disconnectReason.textContent = `${reason} Serial transmission stopped immediately. Reconnect your ESP32 to resume Physical Buzzer Mode.`;
+        dom.disconnectOverlay.classList.remove('hidden');
+        updateArenaStatePill(wasPlaying ? 'HALTED — USB LOST' : 'ESP32 OFFLINE', 'crimson');
+        updateHardwareStatusUI('disconnected');
+      }
+
+      function resetGameToStart(sendSerialReset = true) {
+        state.lives = state.maxLives; state.mistakes = 0; state.score = 0; state.elapsedMs = 0; state.startTimeMs = 0;
+        state.isDragging = false; state.activePointerId = null; state.dragOffsetX = 0; state.dragOffsetY = 0;
+        state.hasLeftStartPad = false; state.isColliding = false; state.trackProgressIdx = 0; state.sparks = [];
+        if (state.wirePoints.length > 0) { state.ring.x = state.wirePoints[0].x; state.ring.y = state.wirePoints[0].y; state.nearestWirePt = { ...state.wirePoints[0] }; }
+        dom.arenaWrapper.classList.remove('collision-active'); dom.canvas.classList.remove('dragging'); dom.resultOverlay.classList.add('hidden');
+        if (sendSerialReset && esp32.isConnected()) esp32.forceSilenceAndReset();
+        if (esp32.isConnected()) { state.phase = 'ready'; updateArenaStatePill('READY — PRESS START', 'emerald'); }
+        else if (esp32.status === 'disconnected') state.phase = 'disconnected';
+        else state.phase = 'idle';
+        updateHardwareStatusUI(esp32.status); updateHUD();
+      }
+
+      function startGame() {
+        if (!esp32.isConnected()) { showToast('Connect your ESP32 via USB before starting!', 'warn'); return; }
+        resetGameToStart(true);
+        state.phase = 'playing'; state.startTimeMs = performance.now();
+        dom.startBtn.disabled = true; dom.testBuzzerBtn.disabled = true;
+        updateArenaStatePill('DRAG RING FROM START TO FINISH', 'cyan');
+        showToast(`Challenge started (${DIFFICULTIES[state.difficulty].label}) — steady hand!`, 'info');
+      }
+
+      function finishGame(won) {
+        state.isDragging = false; state.activePointerId = null; state.isColliding = false;
+        dom.canvas.classList.remove('dragging'); dom.arenaWrapper.classList.remove('collision-active');
+        state.phase = won ? 'won' : 'lost'; state.score = computeLiveScore(); updateHUD();
+        if (won) {
+          esp32.forceSilenceAndReset(); updateArenaStatePill('CIRCUIT CLEARED!', 'emerald');
+          dom.resultCard.className = 'arcade-panel rounded-2xl max-w-md w-full p-6 text-center border border-emerald-400/60 glow-emerald';
+          dom.resultBadge.className = 'inline-block px-3 py-1 rounded-full text-[11px] font-extrabold uppercase tracking-widest mb-2 bg-emerald-500/20 text-emerald-300 border border-emerald-400/40';
+          dom.resultBadge.textContent = 'CIRCUIT CLEARED'; dom.resultTitle.textContent = 'Victory!';
+          dom.resultSubtitle.textContent = `Completed ${DIFFICULTIES[state.difficulty].label} track with ${state.lives} ${state.lives === 1 ? 'life' : 'lives'} remaining.`;
+        } else {
+          esp32.pulseFatalBuzz(350); updateArenaStatePill('GAME OVER — OUT OF LIVES', 'crimson');
+          dom.resultCard.className = 'arcade-panel rounded-2xl max-w-md w-full p-6 text-center border border-rose-500/70 glow-crimson';
+          dom.resultBadge.className = 'inline-block px-3 py-1 rounded-full text-[11px] font-extrabold uppercase tracking-widest mb-2 bg-rose-500/20 text-rose-300 border border-rose-400/50';
+          dom.resultBadge.textContent = 'SHORT CIRCUIT'; dom.resultTitle.textContent = 'Game Over';
+          dom.resultSubtitle.textContent = 'All 3 lives exhausted. Physical buzzer silenced safely.';
+        }
+        dom.resTime.textContent = formatTime(state.elapsedMs); dom.resMistakes.textContent = String(state.mistakes); dom.resScore.textContent = String(state.score);
+        dom.resultOverlay.classList.remove('hidden'); updateHardwareStatusUI(esp32.status);
+      }
+
+      function spawnSparks(x, y, count = 14) {
+        for (let i = 0; i < count; i++) {
+          const angle = Math.random() * Math.PI * 2, speed = 1.6 + Math.random() * 4.5;
+          state.sparks.push({ x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, life: 1.0, decay: 0.04 + Math.random() * 0.04 });
+        }
+      }
+
+      function evaluateRingPosition(x, y) {
+        if (state.phase !== 'playing' || state.wirePoints.length < 2) return;
+        const pad = 16;
+        state.ring.x = Math.max(pad, Math.min(state.canvasWidth - pad, x));
+        state.ring.y = Math.max(pad, Math.min(state.canvasHeight - pad, y));
+        const { safeClearance } = getScaledMetrics();
+        const total = state.wirePoints.length;
+        const startIdx = Math.max(0, state.trackProgressIdx - 42), endIdx = Math.min(total - 2, state.trackProgressIdx + 46);
+        let bestDist = Infinity, bestIdx = state.trackProgressIdx, bestPt = state.wirePoints[state.trackProgressIdx];
+        for (let i = startIdx; i <= endIdx; i++) {
+          const res = distPointToSegment(state.ring.x, state.ring.y, state.wirePoints[i].x, state.wirePoints[i].y, state.wirePoints[i + 1].x, state.wirePoints[i + 1].y);
+          if (res.dist < bestDist) { bestDist = res.dist; bestIdx = i; bestPt = { x: res.cx, y: res.cy }; }
+        }
+        state.nearestWirePt = bestPt;
+        const startPt = state.wirePoints[0], distFromStart = Math.hypot(state.ring.x - startPt.x, state.ring.y - startPt.y);
+        const startSafeRadius = Math.max(24, safeClearance + 10);
+        if (!state.hasLeftStartPad && distFromStart > startSafeRadius) state.hasLeftStartPad = true;
+        const insideInsulatedStart = !state.hasLeftStartPad && distFromStart <= startSafeRadius;
+        const hysteresis = 2.2;
+        const nowColliding = insideInsulatedStart ? false : (state.isColliding ? bestDist >= (safeClearance - hysteresis) : bestDist >= safeClearance);
+        if (!nowColliding && bestIdx > state.trackProgressIdx) state.trackProgressIdx = bestIdx;
+        if (nowColliding && !state.isColliding) {
+          state.isColliding = true; state.mistakes += 1; state.lives = Math.max(0, state.lives - 1);
+          dom.arenaWrapper.classList.add('collision-active'); updateArenaStatePill('CONTACT! BUZZER ACTIVE', 'crimson');
+          spawnSparks(state.nearestWirePt.x, state.nearestWirePt.y, 18);
+          if (state.lives <= 0) { finishGame(false); return; } else esp32.setBuzzer(true);
+        } else if (!nowColliding && state.isColliding) {
+          state.isColliding = false; dom.arenaWrapper.classList.remove('collision-active'); updateArenaStatePill('ON WIRE — KEEP STEADY', 'cyan');
+          esp32.setBuzzer(false);
+        } else if (nowColliding && state.isColliding && Math.random() < 0.35) {
+          spawnSparks(state.nearestWirePt.x, state.nearestWirePt.y, 4);
+        }
+        const finishPt = state.wirePoints[total - 1], distToFinish = Math.hypot(state.ring.x - finishPt.x, state.ring.y - finishPt.y);
+        if (!state.isColliding && state.trackProgressIdx >= total - 18 && distToFinish <= safeClearance + 14) { state.trackProgressIdx = total - 1; finishGame(true); return; }
+        state.score = computeLiveScore(); updateHUD();
+      }
+
+      function getCanvasCoords(evt) { const rect = dom.canvas.getBoundingClientRect(); return { x: evt.clientX - rect.left, y: evt.clientY - rect.top }; }
+
+      dom.canvas.addEventListener('pointerdown', (evt) => {
+        if (state.phase !== 'playing') return;
+        const pos = getCanvasCoords(evt), { ringInnerRadius } = getScaledMetrics();
+        const grabRadius = Math.max(48, ringInnerRadius * 2.4);
+        if (Math.hypot(pos.x - state.ring.x, pos.y - state.ring.y) <= grabRadius || Math.hypot(pos.x - state.ring.x, pos.y - (state.ring.y + ringInnerRadius * 1.6)) <= grabRadius * 0.85) {
+          state.isDragging = true; state.activePointerId = evt.pointerId;
+          state.dragOffsetX = state.ring.x - pos.x; state.dragOffsetY = state.ring.y - pos.y;
+          dom.canvas.classList.add('dragging');
+          try { dom.canvas.setPointerCapture(evt.pointerId); } catch (_) {}
+          updateArenaStatePill('ON WIRE — KEEP STEADY', 'cyan');
+        }
+      });
+
+      dom.canvas.addEventListener('pointermove', (evt) => {
+        if (!state.isDragging || evt.pointerId !== state.activePointerId) return;
+        const pos = getCanvasCoords(evt);
+        evaluateRingPosition(pos.x + state.dragOffsetX, pos.y + state.dragOffsetY);
+      });
+
+      function endPointerDrag(evt) {
+        if (!state.isDragging || evt.pointerId !== state.activePointerId) return;
+        state.isDragging = false; state.activePointerId = null; dom.canvas.classList.remove('dragging');
+        if (state.isColliding && state.phase === 'playing') {
+          state.isColliding = false; dom.arenaWrapper.classList.remove('collision-active');
+          esp32.setBuzzer(false); updateArenaStatePill('GRAB RING TO CONTINUE', 'amber');
+        }
+      }
+      dom.canvas.addEventListener('pointerup', endPointerDrag);
+      dom.canvas.addEventListener('pointercancel', endPointerDrag);
+
+      const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      let bench = null, tilt = 0, wasHit = false;
+      function makeBench(w, h) {
+        const c = document.createElement('canvas'); c.width = w; c.height = h;
+        const g = c.getContext('2d'), plank = h / 5;
+        for (let i = 0; i < 5; i++) {
+          g.fillStyle = ['#6b4423', '#74492a', '#623d1f'][i % 3]; g.fillRect(0, i * plank, w, plank + 1);
+          for (let n = 0; n < 26; n++) {
+            const y = i * plank + Math.random() * plank;
+            g.strokeStyle = `rgba(${Math.random() < .5 ? '30,15,5' : '190,140,90'},${.08 + Math.random() * .16})`;
+            g.lineWidth = .5 + Math.random() * 1.5; g.beginPath(); g.moveTo(0, y);
+            g.bezierCurveTo(w * .3, y + Math.random() * 9 - 4, w * .7, y + Math.random() * 9 - 4, w, y); g.stroke();
+          }
+          g.fillStyle = 'rgba(0,0,0,.45)'; g.fillRect(0, i * plank, w, 2);
+        }
+        const v = g.createRadialGradient(w / 2, h * .35, h * .2, w / 2, h / 2, Math.max(w, h) * .7);
+        v.addColorStop(0, 'rgba(255,230,190,.12)'); v.addColorStop(1, 'rgba(0,0,0,.6)');
+        g.fillStyle = v; g.fillRect(0, 0, w, h);
+        for (const [x, y] of [[14, h - 14], [w - 14, h - 14], [14, 52], [w - 14, 52]]) {
+          disc(g, x, y, 6, '#d9dde2', '#4b5058');
+          g.strokeStyle = '#2b2f36'; g.lineWidth = 1.6; g.beginPath(); g.moveTo(x - 4, y - 2); g.lineTo(x + 4, y + 2); g.stroke();
+        }
+        return c;
+      }
+      function disc(g, x, y, r, light, dark) {
+        const gr = g.createRadialGradient(x - r * .35, y - r * .4, r * .1, x, y, r);
+        gr.addColorStop(0, light); gr.addColorStop(1, dark); g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+      }
+      function tube(path, width, edge, body, shine) {
+        ctx.lineCap = ctx.lineJoin = 'round';
+        for (const [color, k, off] of [[edge, 1, 0], [body, .72, -.06], [shine, .22, -.2]]) {
+          ctx.save(); ctx.translate(off * width, off * width); ctx.strokeStyle = color; ctx.lineWidth = width * k; ctx.beginPath(); path(); ctx.stroke(); ctx.restore();
+        }
+      }
+      const along = (pts) => () => pts.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y));
+      function label(text, x, y) { ctx.font = '800 10px Inter, sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#fff4dc'; ctx.fillText(text, x, y); }
+
+      function renderScene(now) {
+        const w = state.canvasWidth, h = state.canvasHeight, hit = state.isColliding;
+        if (state.phase === 'playing') { state.elapsedMs = now - state.startTimeMs; dom.timerDisplay.textContent = formatTime(state.elapsedMs); }
+        if (hit && !wasHit && navigator.vibrate) navigator.vibrate(120);
+        wasHit = hit;
+        if (!bench || bench.width !== w || bench.height !== h) bench = makeBench(w, h);
+        ctx.clearRect(0, 0, w, h); ctx.drawImage(bench, 0, 0);
+        const pts = state.wirePoints; if (pts.length < 2) return;
+        const { wireHalfWidth, ringInnerRadius, ringThickness } = getScaledMetrics();
+        const a = pts[0], z = pts[pts.length - 1], wire = wireHalfWidth * 2;
+        ctx.save();
+        if (hit && !calm) ctx.translate(Math.random() * 4 - 2, Math.random() * 4 - 2);
+        ctx.save(); ctx.translate(10, 26); ctx.filter = 'blur(5px)'; ctx.strokeStyle = 'rgba(0,0,0,.45)'; ctx.lineWidth = wire; ctx.beginPath(); along(pts)(); ctx.stroke(); ctx.restore();
+        for (const [p, name] of [[a, 'START'], [z, 'FINISH']]) {
+          const base = Math.min(h - 30, p.y + 90);
+          ctx.fillStyle = 'rgba(0,0,0,.4)'; ctx.beginPath(); ctx.ellipse(p.x + 8, base + 8, 28, 11, 0, 0, 7); ctx.fill();
+          disc(ctx, p.x, base, 18, '#555b66', '#14161b');
+          tube(() => { ctx.moveTo(p.x, base); ctx.lineTo(p.x, p.y); }, 11, '#3f444d', '#a7aeb8', '#f5f7fa');
+          disc(ctx, p.x, p.y, 11, '#ffe8a3', '#7a5a12');
+          label(name, p.x, base + 29);
+        }
+        let best = 0, bd = Infinity;
+        pts.forEach((p, i) => { const d = (p.x - state.ring.x) ** 2 + (p.y - state.ring.y) ** 2; if (d < bd) { bd = d; best = i; } });
+        const p0 = pts[Math.max(0, best - 4)], p1 = pts[Math.min(pts.length - 1, best + 4)];
+        const target = Math.atan2(p1.y - p0.y, p1.x - p0.x);
+        tilt += Math.atan2(Math.sin(target - tilt), Math.cos(target - tilt)) * .25;
+        const R = ringInnerRadius + ringThickness / 2, rx = state.ring.x, ry = state.ring.y;
+        const half = (from) => tube(() => ctx.ellipse(rx, ry, R * .38, R, tilt, from, from + Math.PI), ringThickness, hit ? '#7f1d1d' : '#30353d', hit ? '#f87171' : '#c3cad3', '#ffffff');
+        half(Math.PI * .5);
+        tube(along(pts), wire, '#5a2d0c', hit ? '#e0702f' : '#c9772f', '#ffe0b0');
+        tube(along(pts.slice(0, 16)), wire * 1.7, '#052e1a', '#15803d', '#86efac');
+        tube(along(pts.slice(-16)), wire * 1.7, '#450a0a', '#b91c1c', '#fca5a5');
+        let low = { x: rx, y: ry };
+        for (let t = 0; t < 6.3; t += .1) {
+          const x = rx + R * .38 * Math.cos(t) * Math.cos(tilt) - R * Math.sin(t) * Math.sin(tilt);
+          const y = ry + R * .38 * Math.cos(t) * Math.sin(tilt) + R * Math.sin(t) * Math.cos(tilt);
+          if (y > low.y) low = { x, y };
+        }
+        const end = low.y + Math.max(48, R * 2);
+        tube(() => { ctx.moveTo(low.x, end); ctx.bezierCurveTo(low.x, h - 4, 160, h - 6, 92, h - 34); }, 5, '#1a0505', '#a11d1d', '#f08080');
+        tube(() => { ctx.moveTo(low.x, low.y); ctx.lineTo(low.x, low.y + 18); }, ringThickness, '#30353d', '#c3cad3', '#fff');
+        tube(() => { ctx.moveTo(low.x, low.y + 18); ctx.lineTo(low.x, end); }, 17, '#05070a', '#252b36', '#6b7280');
+        half(-Math.PI * .5);
+        if (state.phase === 'playing' && !state.isDragging) {
+          ctx.strokeStyle = `rgba(255,255,255,${.5 + .4 * Math.sin(now * .007)})`; ctx.lineWidth = 2;
+          ctx.setLineDash([4, 5]); ctx.beginPath(); ctx.arc(rx, ry, R + 12, 0, 7); ctx.stroke(); ctx.setLineDash([]);
+        }
+        ctx.fillStyle = '#15171c'; ctx.fillRect(28, h - 52, 66, 34);
+        ctx.fillStyle = '#d97706'; ctx.fillRect(34, h - 46, 54, 10); ctx.fillRect(34, h - 33, 54, 10);
+        label('BATTERY', 61, h - 8);
+        const bx = w - 52, by = h - 46;
+        if (hit) {
+          const glow = ctx.createRadialGradient(bx, by, 4, bx, by, 120);
+          glow.addColorStop(0, 'rgba(255,90,60,.85)'); glow.addColorStop(1, 'rgba(255,60,40,0)');
+          ctx.fillStyle = glow; ctx.fillRect(bx - 120, by - 120, 240, 240);
+        }
+        disc(ctx, bx, by, 22, '#8b919b', '#262a31');
+        disc(ctx, bx, by, 15, hit ? '#fff3d0' : '#c98a86', hit ? '#ff2a1a' : '#4a1512');
+        ctx.globalCompositeOperation = 'lighter';
+        for (let i = state.sparks.length - 1; i >= 0; i--) {
+          const s = state.sparks[i];
+          s.x += s.vx; s.y += s.vy; s.vy += .22; s.life -= s.decay;
+          if (s.life <= 0) { state.sparks.splice(i, 1); continue; }
+          ctx.strokeStyle = `rgba(255,${Math.round(120 + 135 * s.life)},${Math.round(200 * s.life * s.life)},${s.life})`;
+          ctx.lineWidth = 1.8; ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(s.x - s.vx * 2.4, s.y - s.vy * 2.4); ctx.stroke();
+        }
+        if (hit) disc(ctx, state.nearestWirePt.x, state.nearestWirePt.y, 8 + Math.random() * 9, 'rgba(255,255,255,1)', 'rgba(80,150,255,0)');
+        ctx.restore();
+      }
+
+      function animationLoop(now) { renderScene(now); state.rafId = requestAnimationFrame(animationLoop); }
+
+      async function handleConnectToggle() {
+        if (esp32.isConnected()) await esp32.disconnect(true);
+        else { const ok = await esp32.connect(); if (ok) resetGameToStart(false); }
+      }
+
+      dom.connectBtn.addEventListener('click', handleConnectToggle);
+      dom.overlayConnectBtn.addEventListener('click', handleConnectToggle);
+      dom.reconnectBtn.addEventListener('click', handleConnectToggle);
+      dom.startBtn.addEventListener('click', startGame);
+      dom.restartBtn.addEventListener('click', () => { if (!esp32.isConnected()) return; resetGameToStart(true); showToast('Game reset. Buzzer set to OFF.', 'info'); });
+      dom.playAgainBtn.addEventListener('click', startGame);
+      dom.closeResultBtn.addEventListener('click', () => resetGameToStart(true));
+      dom.diffBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const nextDiff = btn.dataset.difficulty;
+          if (!DIFFICULTIES[nextDiff] || nextDiff === state.difficulty) return;
+          state.difficulty = nextDiff; dom.diffBtns.forEach((b) => b.classList.toggle('active', b === btn));
+          rebuildTrack(); resetGameToStart(esp32.isConnected()); showToast(`Track switched to ${DIFFICULTIES[nextDiff].label}`, 'info');
+        });
+      });
+      dom.testBuzzerBtn.addEventListener('click', () => { if (!esp32.isConnected() || state.phase === 'playing') return; esp32.pulseTestBuzz(350); showToast('Sent 0.35s BUZZ_ON -> BUZZ_OFF pulse to ESP32', 'info'); });
+      dom.sendResetBtn.addEventListener('click', () => { if (!esp32.isConnected()) return; esp32.forceSilenceAndReset(); showToast('Sent RESET command to ESP32', 'info'); });
+      dom.toggleLogBtn.addEventListener('click', () => { const hidden = dom.serialLogPanel.classList.toggle('hidden'); dom.toggleLogBtn.textContent = hidden ? 'Show Log' : 'Hide Log'; });
+
+      function openDocsModal() { dom.docsModal.classList.remove('hidden'); }
+      function closeDocsModal() { dom.docsModal.classList.add('hidden'); }
+      dom.openDocsBtn.addEventListener('click', openDocsModal);
+      dom.overlayDocsBtn.addEventListener('click', openDocsModal);
+      dom.closeDocsBtn.addEventListener('click', closeDocsModal);
+      dom.docsModal.addEventListener('click', (e) => { if (e.target === dom.docsModal) closeDocsModal(); });
+      dom.docTabs.forEach((tab) => {
+        tab.addEventListener('click', () => {
+          const target = tab.dataset.docTab;
+          dom.docTabs.forEach((t) => {
+            const active = t === tab;
+            t.className = active ? 'doc-tab px-3.5 py-2 rounded-t-lg text-xs font-bold bg-cyan-500/20 text-cyan-300 border-b-2 border-cyan-400 cursor-pointer' : 'doc-tab px-3.5 py-2 rounded-t-lg text-xs font-bold text-slate-400 hover:text-white border-b-2 border-transparent cursor-pointer';
+          });
+          dom.docPanels.forEach((p) => p.classList.toggle('hidden', p.id !== `tab-${target}`));
+        });
+      });
+
+      function syncFirmwareFromConfig() {
+        dom.firmwareCodeEditor.value = buildFirmwareSource({
+          buzzerPin: parseInt(dom.cfgBuzzerPin.value, 10) || 25,
+          usePassive: dom.cfgBuzzerType.value === 'passive',
+          activeHigh: dom.cfgActiveHigh.value === 'true',
+          toneHz: Math.max(200, Math.min(8000, parseInt(dom.cfgToneHz.value, 10) || 2400)),
+          maxSec: Math.max(3, Math.min(60, parseInt(dom.cfgMaxSec.value, 10) || 15))
+        });
+      }
+      [dom.cfgBuzzerPin, dom.cfgBuzzerType, dom.cfgActiveHigh, dom.cfgToneHz, dom.cfgMaxSec].forEach((el) => el.addEventListener('change', syncFirmwareFromConfig));
+      dom.resetFirmwareBtn.addEventListener('click', () => { dom.cfgBuzzerPin.value = '25'; dom.cfgBuzzerType.value = 'active'; dom.cfgActiveHigh.value = 'true'; dom.cfgToneHz.value = '2400'; dom.cfgMaxSec.value = '15'; syncFirmwareFromConfig(); showToast('Firmware editor reset to default.', 'info'); });
+      dom.goToFlasherBtn.addEventListener('click', () => { const f = dom.docTabs.find((t) => t.dataset.docTab === 'flasher'); if (f) f.click(); });
+      dom.copyFirmwareBtn.addEventListener('click', () => {
+        const code = dom.firmwareCodeEditor.value;
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(code).then(() => showToast('ESP32 Arduino sketch copied!', 'success')).catch(() => fallbackCopy(code));
+        else fallbackCopy(code);
+      });
+      function fallbackCopy(text) {
+        const ta = document.createElement('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select();
+        try { document.execCommand('copy'); showToast('ESP32 Arduino sketch copied!', 'success'); } catch (_) { showToast('Copy failed — select manually.', 'warn'); }
+        ta.remove();
+      }
+      dom.downloadFirmwareBtn.addEventListener('click', () => {
+        const blob = new Blob([dom.firmwareCodeEditor.value], { type: 'text/plain;charset=utf-8' });
+        const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = 'esp32_buzzer_wire.ino';
+        document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+        showToast('Downloaded esp32_buzzer_wire.ino', 'success');
+      });
+
+      const flasherState = { file: null, bytes: null, busy: false, eraseArmed: false, eraseArmTimer: null, esptoolMod: null };
+      function flashLog(text, newline = true) { dom.flashConsole.textContent += (newline ? '\n' : '') + text; dom.flashConsole.scrollTop = dom.flashConsole.scrollHeight; }
+      function setFlashBusy(busy, statusText = '') {
+        flasherState.busy = busy; dom.detectChipBtn.disabled = busy; dom.eraseFlashBtn.disabled = busy; dom.flashBinBtn.disabled = busy || !flasherState.bytes;
+        if (statusText) dom.flashStatusLabel.textContent = statusText;
+      }
+      function uint8ToBinaryString(u8) { let out = ''; const chunk = 0x8000; for (let i = 0; i < u8.length; i += chunk) out += String.fromCharCode.apply(null, u8.subarray(i, i + chunk)); return out; }
+      async function loadEsptoolModule() {
+        if (flasherState.esptoolMod) return flasherState.esptoolMod;
+        flashLog('[FLASHER] Loading esptool-js Web Serial engine...');
+        for (const url of ['https://unpkg.com/esptool-js@0.5.7/bundle.js', 'https://cdn.jsdelivr.net/npm/esptool-js@0.5.7/bundle.js']) {
+          try { const mod = await import(url); if (mod && mod.ESPLoader && mod.Transport) { flasherState.esptoolMod = mod; flashLog('[FLASHER] esptool-js loaded.'); return mod; } } catch (_) {}
+        }
+        throw new Error('Could not load esptool-js from CDN.');
+      }
+      function parseFlashOffset() { const raw = dom.flashOffsetSelect.value === 'custom' ? dom.customOffsetInput.value.trim() : dom.flashOffsetSelect.value; const val = parseInt(raw, 16); return (Number.isNaN(val) || val < 0) ? 0x10000 : val; }
+      dom.flashOffsetSelect.addEventListener('change', () => dom.customOffsetRow.classList.toggle('hidden', dom.flashOffsetSelect.value !== 'custom'));
+      dom.binFileInput.addEventListener('change', async (evt) => {
+        const file = evt.target.files && evt.target.files[0]; if (!file) return;
+        const buf = await file.arrayBuffer(); flasherState.file = file; flasherState.bytes = new Uint8Array(buf);
+        const kb = (file.size / 1024).toFixed(1);
+        dom.binFileSummary.innerHTML = `<span class="text-emerald-300 font-semibold">${file.name}</span> <span class="font-mono-tech text-slate-400">(${kb} KB)</span>`;
+        dom.clearBinBtn.classList.remove('hidden');
+        dom.flashOffsetSelect.value = /merge/i.test(file.name) ? '0x0' : '0x10000'; dom.customOffsetRow.classList.add('hidden');
+        dom.flashBinBtn.disabled = flasherState.busy; flashLog(`[FLASHER] Loaded ${file.name} (${kb} KB).`);
+      });
+      dom.clearBinBtn.addEventListener('click', () => {
+        flasherState.file = null; flasherState.bytes = null; dom.binFileInput.value = '';
+        dom.binFileSummary.innerHTML = 'No binary loaded. Choose a <code>.ino.bin</code> or <code>.merged.bin</code> file.';
+        dom.clearBinBtn.classList.add('hidden'); dom.flashBinBtn.disabled = true;
+      });
+      async function withEspBootloader(actionLabel, callback) {
+        if (!('serial' in navigator)) { showToast('Web Serial API is required.', 'error'); return; }
+        if (flasherState.busy) return;
+        if (esp32.isConnected()) { flashLog('[FLASHER] Disconnecting game serial monitor...'); await esp32.disconnect(false); }
+        let transport = null; setFlashBusy(true, actionLabel); dom.flashProgressBar.style.width = '0%';
+        try {
+          const { ESPLoader, Transport } = await loadEsptoolModule();
+          const port = await navigator.serial.requestPort(); transport = new Transport(port, true);
+          const baudrate = parseInt(dom.flashBaudSelect.value, 10) || 460800;
+          const esploader = new ESPLoader({ transport, baudrate, terminal: { clean(){}, writeLine(l){ flashLog(l, true); }, write(c){ flashLog(c, false); } } });
+          const chip = await esploader.main(); flashLog(`[FLASHER] Detected chip: ${chip}`);
+          await callback(esploader, chip); setFlashBusy(false, 'DONE');
+        } catch (err) {
+          if (err && err.name === 'NotFoundError') { flashLog('[FLASHER] Cancelled.'); setFlashBusy(false, 'CANCELLED'); }
+          else { flashLog(`[ERROR] ${err.message || err}`); showToast(`Flasher error: ${err.message || err}`, 'error'); setFlashBusy(false, 'ERROR'); }
+        } finally { if (transport) try { await transport.disconnect(); } catch (_) {} }
+      }
+      dom.detectChipBtn.addEventListener('click', () => withEspBootloader('DETECTING...', async (e, c) => { await e.after('hard_reset'); showToast(`Detected ${c}!`, 'success'); }));
+      dom.flashBinBtn.addEventListener('click', () => {
+        if (!flasherState.bytes) return;
+        const offset = parseFlashOffset(), eraseAll = dom.eraseBeforeFlashChk.checked, binaryString = uint8ToBinaryString(flasherState.bytes);
+        withEspBootloader('FLASHING...', async (esploader) => {
+          await esploader.writeFlash({
+            fileArray: [{ data: binaryString, address: offset }], flashSize: 'keep', flashMode: 'keep', flashFreq: 'keep', eraseAll, compress: true,
+            reportProgress: (_i, w, t) => { const pct = t > 0 ? Math.min(100, Math.round((w / t) * 100)) : 0; dom.flashProgressBar.style.width = `${pct}%`; dom.flashStatusLabel.textContent = `FLASHING ${pct}%`; }
+          });
+          dom.flashProgressBar.style.width = '100%'; await esploader.after('hard_reset');
+          showToast('Firmware flashed to ESP32! Click CONNECT ESP32 to play.', 'success');
+        });
+      });
+      dom.eraseFlashBtn.addEventListener('click', () => {
+        if (!flasherState.eraseArmed) {
+          flasherState.eraseArmed = true; dom.eraseFlashBtn.textContent = 'Confirm Erase?';
+          flasherState.eraseArmTimer = setTimeout(() => { flasherState.eraseArmed = false; dom.eraseFlashBtn.textContent = 'Erase Flash'; }, 4000);
+          return;
+        }
+        clearTimeout(flasherState.eraseArmTimer); flasherState.eraseArmed = false; dom.eraseFlashBtn.textContent = 'Erase Flash';
+        withEspBootloader('ERASING...', async (e) => { await e.eraseFlash(); showToast('ESP32 flash erased.', 'warn'); });
+      });
+
+      window.addEventListener('beforeunload', () => { if (esp32.isConnected()) esp32.forceSilenceAndReset(); });
+      window.addEventListener('resize', () => rebuildTrack());
+
+      window.onload = () => {
+        syncFirmwareFromConfig();
+        if (!esp32.isSupported()) dom.browserWarning.classList.remove('hidden');
+        rebuildTrack(); updateHardwareStatusUI('uninitialized'); updateHUD();
+        if (state.rafId) cancelAnimationFrame(state.rafId);
+        state.rafId = requestAnimationFrame(animationLoop);
+      };
+    })();
+  </script>
+</body>
+</html>

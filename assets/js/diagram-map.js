@@ -333,6 +333,34 @@ window.DIAGRAM_ASSETS = {
     "pins": "Dry -> Red LED; Average -> Yellow LED; Good -> Green LED",
     "kind": "reference"
   },
+  "proj-virtual-buzzer-wire": {
+    "path": "assets/diagrams/projects/virtual-buzzer-wire.png",
+    "alt": "Virtual Buzzer Wire Game — ESP32 circuit with wire loop, wand, and buzzer.",
+    "title": "Virtual Buzzer Wire Game",
+    "pins": "Buzzer (+): GPIO 25; Buzzer (-): GND",
+    "kind": "reference"
+  },
+  "proj-virtual-locker": {
+    "path": "assets/diagrams/projects/virtual-locker.png",
+    "alt": "Unlock the Virtual Locker — ESP32 Morse code secret locker with passive buzzer and solenoid lock.",
+    "title": "Unlock the Virtual Locker",
+    "pins": "Passive Buzzer (+): GPIO 18; Passive Buzzer (-): GND",
+    "kind": "reference"
+  },
+  "wiring-virtual-buzzer-wire": {
+    "path": "assets/diagrams/wiring/virtual-buzzer-wire__wiring.svg",
+    "alt": "Virtual Buzzer Wire Game Wiring Diagram: ESP32 GPIO 25 to Buzzer (+), GND to Buzzer (-)",
+    "title": "Virtual Buzzer Wire Game — ESP32 Wiring",
+    "pins": "Buzzer (+): GPIO 25; Buzzer (-): GND",
+    "kind": "wiring"
+  },
+  "wiring-virtual-locker": {
+    "path": "assets/diagrams/wiring/virtual-locker__wiring.svg",
+    "alt": "Unlock the Virtual Locker Wiring Diagram: ESP32 GPIO 18 to Passive Buzzer (+), GND to Passive Buzzer (-)",
+    "title": "Unlock the Virtual Locker — ESP32 Wiring",
+    "pins": "Passive Buzzer (+): GPIO 18; Passive Buzzer (-): GND",
+    "kind": "wiring"
+  },
   "wiring-esp32-interactive-mini-piano": {
     "path": "assets/diagrams/wiring/esp32-interactive-mini-piano__wiring.svg",
     "alt": "ESP32 Interactive Mini Piano Wiring Diagram (GPIO 18 to Passive Buzzer +, GND to -)",
@@ -722,6 +750,18 @@ window.CIRCUIT_BY_SLUG = {
     "wiring": "wiring-police-siren",
     "pins": "Passive Buzzer: + GPIO 22, - GND",
     "notes": "OK: Verified buzzer and INPUT_PULLUP button connections",
+    "schematic": "schematic-police-siren"
+  },
+  "virtual-buzzer-wire": {
+    "wiring": "wiring-virtual-buzzer-wire",
+    "pins": "Buzzer (+): GPIO 25, Buzzer (-): GND",
+    "notes": "OK: Direct USB Web Serial control on GPIO 25 at 115200 baud",
+    "schematic": "schematic-first-buzzer"
+  },
+  "virtual-locker": {
+    "wiring": "wiring-virtual-locker",
+    "pins": "Passive Buzzer (+): GPIO 18, Passive Buzzer (-): GND",
+    "notes": "OK: Passive buzzer PWM tone() on GPIO 18 at 115200 baud",
     "schematic": "schematic-police-siren"
   },
   "soil-moisture-traffic-lights": {

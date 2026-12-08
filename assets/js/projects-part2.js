@@ -1198,11 +1198,12 @@ void loop() {
   }
 });
 
-// Ordered list of all 34 Project Library entries
+// Ordered list of all Project Library entries
 window.PROJECT_LIST = [
   "first-led-circuit", "switch-controlled-led", "two-led-circuit", "series-led-circuit", "parallel-led-circuit",
   "one-second-blink", "fast-blink", "sos-signal", "traffic-lights", "police-lights", "dj-lights", "running-lights", "knight-rider", "random-lights",
   "first-buzzer", "electronic-doorbell", "security-alarm", "sos-sound", "mini-piano", "police-siren",
+  "virtual-buzzer-wire", "virtual-locker",
   "light-detector", "automatic-night-light", "temperature-monitor", "soil-moisture-detector", "water-level-monitor",
   "soil-moisture-traffic-lights",
   "automatic-plant-watering", "smart-irrigation", "automatic-fan", "smart-street-light", "water-tank-alarm",

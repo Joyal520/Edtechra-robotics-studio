@@ -1302,5 +1302,250 @@ void loop() {
       ["Alarm triggers nonstop", "Make sure nothing is sitting in front of the sensor within 25 cm."]
     ],
     challenge: "Change `ALERT_CM` to `40` and make the beep faster as an object gets closer!"
+  },
+
+  "virtual-buzzer-wire": {
+    id: "virtual-buzzer-wire",
+    name: "Virtual Buzzer Wire Game",
+    cat: "Game",
+    diff: "Intermediate",
+    time: "30 min",
+    img: "proj-virtual-buzzer-wire",
+    diagramSlug: "virtual-buzzer-wire",
+    esp32: true,
+    safetyDiagrams: ["safety-battery-safety"],
+    safetyWarning: "Wire Buzzer (+) to GPIO 25 and Buzzer (−) to GND. Close Arduino IDE Serial Monitor before clicking Connect ESP32 inside the game.",
+    explain: "Guide your virtual wand along the live SVG wire track without touching the edges! Whenever your wand touches the wire, the browser sends `BUZZ_ON` over USB Web Serial at 115200 baud so your physical ESP32 buzzer sounds in real time.",
+    objective: "Wire an ESP32 buzzer on GPIO 25, upload the Web Serial controller sketch, and complete the steady-hand wire challenge with zero browser-speaker noise — only your real ESP32 hardware buzzes!",
+    components: [
+      { img: "esp32-devkit-v1", name: "ESP32 DevKit V1", qty: 1, purpose: "Receives `BUZZ_ON`, `BUZZ_OFF`, and `RESET` commands over USB Serial." },
+      { img: "active-buzzer", name: "Active or Passive Buzzer", qty: 1, purpose: "Sounds the real physical alarm whenever the wand touches the wire." },
+      { img: "breadboard", name: "Breadboard & Jumper Wires", qty: 1, purpose: "Connects the buzzer cleanly to GPIO 25 and GND." },
+      { img: "usb-cable", name: "USB Data Cable", qty: 1, purpose: "Links your ESP32 to Chrome/Edge via Web Serial." }
+    ],
+    pins: [
+      ["Buzzer (+ / Positive)", "ESP32 GPIO 25"],
+      ["Buzzer (− / Negative)", "ESP32 GND"],
+      ["Onboard Status LED", "GPIO 2 (Built-in)"]
+    ],
+    steps: [
+      ["Place the buzzer on your breadboard.", "Check the `+` mark on the top of the buzzer so you wire positive and negative correctly.", "active-buzzer"],
+      ["Connect Buzzer (+) to ESP32 GPIO 25.", "Use a jumper wire from the buzzer positive leg to pin G25 on your ESP32 DevKit V1.", "wiring-virtual-buzzer-wire"],
+      ["Connect Buzzer (−) to ESP32 GND.", "Complete the return path to any GND pin on the ESP32.", "wiring-virtual-buzzer-wire"]
+    ],
+    code: `// Virtual Buzzer Wire Game — ESP32 Web Serial Firmware (GPIO 25)
+#include <Arduino.h>
+
+#define BUZZER_PIN          25
+#define STATUS_LED_PIN      2
+#define SERIAL_BAUD_RATE    115200
+#define BUZZER_ACTIVE_HIGH  true
+#define USE_PASSIVE_BUZZER  false
+#define PASSIVE_TONE_HZ     2000
+#define MAX_BUZZ_DURATION_MS 5000UL
+
+static const size_t CMD_BUFFER_SIZE = 32;
+char cmdBuffer[CMD_BUFFER_SIZE];
+size_t cmdIndex = 0;
+bool buzzerState = false;
+unsigned long buzzerOnTimestamp = 0;
+
+void setBuzzer(bool active) {
+  buzzerState = active;
+  if (active) {
+    buzzerOnTimestamp = millis();
+    digitalWrite(STATUS_LED_PIN, HIGH);
+    if (USE_PASSIVE_BUZZER) tone(BUZZER_PIN, PASSIVE_TONE_HZ);
+    else digitalWrite(BUZZER_PIN, BUZZER_ACTIVE_HIGH ? HIGH : LOW);
+  } else {
+    digitalWrite(STATUS_LED_PIN, LOW);
+    if (USE_PASSIVE_BUZZER) noTone(BUZZER_PIN);
+    else digitalWrite(BUZZER_PIN, BUZZER_ACTIVE_HIGH ? LOW : HIGH);
+  }
+}
+
+void processCommand(const char* rawCmd) {
+  if (strcmp(rawCmd, "BUZZ_ON") == 0) { if (!buzzerState) setBuzzer(true); Serial.println("OK:BUZZ_ON"); }
+  else if (strcmp(rawCmd, "BUZZ_OFF") == 0) { if (buzzerState) setBuzzer(false); Serial.println("OK:BUZZ_OFF"); }
+  else if (strcmp(rawCmd, "RESET") == 0) { setBuzzer(false); Serial.println("OK:RESET"); }
+  else if (strcmp(rawCmd, "PING") == 0) { Serial.println("PONG"); }
+}
+
+void setup() {
+  digitalWrite(BUZZER_PIN, BUZZER_ACTIVE_HIGH ? LOW : HIGH);
+  digitalWrite(STATUS_LED_PIN, LOW);
+  pinMode(BUZZER_PIN, OUTPUT);
+  pinMode(STATUS_LED_PIN, OUTPUT);
+  setBuzzer(false);
+  Serial.begin(SERIAL_BAUD_RATE);
+  while (Serial.available() > 0) Serial.read();
+  Serial.println("READY:VIRTUAL_BUZZER_WIRE");
+}
+
+void loop() {
+  while (Serial.available() > 0) {
+    char c = (char)Serial.read();
+    if (c == '\\n' || c == '\\r') {
+      if (cmdIndex > 0) { cmdBuffer[cmdIndex] = '\\0'; processCommand(cmdBuffer); cmdIndex = 0; }
+    } else if (cmdIndex < CMD_BUFFER_SIZE - 1) {
+      cmdBuffer[cmdIndex++] = c;
+    } else { cmdIndex = 0; }
+  }
+  if (buzzerState && (millis() - buzzerOnTimestamp >= MAX_BUZZ_DURATION_MS)) {
+    setBuzzer(false);
+    Serial.println("SAFETY:AUTO_OFF");
+  }
+}`,
+    codeNotes: [
+      "Using an active buzzer works out of the box with `BUZZER_ACTIVE_HIGH true`. If you use a passive buzzer, set `USE_PASSIVE_BUZZER true` (or configure it inside the app's ESP32 Setup modal).",
+      "A 5-second safety auto-off timer automatically silences the buzzer if the USB connection drops while touching the wire.",
+      "Close Arduino Serial Monitor before clicking Connect ESP32 in the interactive game."
+    ],
+    interactiveApp: {
+      src: "apps/virtual-buzzer-wire.html",
+      title: "⚡ Launch Virtual Buzzer Wire Challenge",
+      subtitle: "Connect your ESP32 via USB (Chrome/Edge), pick Easy / Medium / Hard track, and guide the wand without touching the wire.",
+      height: 820
+    },
+    resultImg: "proj-virtual-buzzer-wire",
+    resultText: "Connect your ESP32 inside the interactive arena below, grab the wand at START, and race to FINISH — every wire touch triggers your physical ESP32 buzzer instantly!",
+    trouble: [
+      ["Connect ESP32 button says port is busy", "Close Arduino IDE Serial Monitor or any other browser tab connected to the ESP32, then click Connect again."],
+      ["Passive buzzer only clicks instead of buzzing", "Open ESP32 Setup inside the game and enable Passive Buzzer (`tone()`), then re-upload the generated sketch."]
+    ],
+    challenge: "Beat the Hard track with 0 touches and 100% score, or customize `MAX_BUZZ_DURATION_MS` and `PASSIVE_TONE_HZ` in your firmware!"
+  },
+
+  "virtual-locker": {
+    id: "virtual-locker",
+    name: "Unlock the Virtual Locker",
+    cat: "Buzzer",
+    diff: "Intermediate",
+    time: "30 min",
+    img: "proj-virtual-locker",
+    diagramSlug: "virtual-locker",
+    esp32: true,
+    safetyDiagrams: ["safety-battery-safety"],
+    safetyWarning: "Use a PASSIVE buzzer on GPIO 18 and GND (active buzzers cannot play Morse tones or unlock melodies). Close Arduino Serial Monitor before connecting.",
+    explain: "Crack a secret 4-digit vault code transmitted solely as live Morse code dots and dashes on your physical ESP32 passive buzzer! Decode the beeps using the built-in ITU Morse reference table and unlock the animated vault.",
+    objective: "Wire a passive buzzer to ESP32 GPIO 18, upload the Morse decoder firmware, and listen to your real hardware buzzer to crack Easy, Medium, and Hard vault codes.",
+    components: [
+      { img: "esp32-devkit-v1", name: "ESP32 DevKit V1", qty: 1, purpose: "Generates accurate Morse code dots, dashes, and unlock melodies." },
+      { img: "passive-buzzer", name: "Passive Buzzer", qty: 1, purpose: "Plays crisp 800 Hz Morse tones plus unlock/error sound effects." },
+      { img: "breadboard", name: "Breadboard & Jumper Wires", qty: 1, purpose: "Connects the passive buzzer to GPIO 18 and GND." },
+      { img: "usb-cable", name: "USB Data Cable", qty: 1, purpose: "Streams Web Serial `PLAY:` and `UNLOCK` commands from the browser." }
+    ],
+    pins: [
+      ["Passive Buzzer (+ / Signal)", "ESP32 GPIO 18"],
+      ["Passive Buzzer (− / GND)", "ESP32 GND"]
+    ],
+    steps: [
+      ["Check that you have a Passive Buzzer.", "A passive buzzer can play different musical frequencies (`tone()`), including the 800 Hz Morse tone and unlock melody.", "passive-buzzer"],
+      ["Connect Passive Buzzer (+) to ESP32 GPIO 18.", "Run a jumper wire from the buzzer `+` pin to GPIO 18 on your ESP32.", "wiring-virtual-locker"],
+      ["Connect Passive Buzzer (−) to ESP32 GND.", "Connect the negative leg to any ESP32 GND pin.", "wiring-virtual-locker"]
+    ],
+    code: `// Unlock the Virtual Locker — ESP32 Morse Code Firmware (GPIO 18)
+#include <Arduino.h>
+
+const int BUZZER_PIN = 18;
+unsigned int dotMs = 120, dashMs = 360, elemGapMs = 120, digitGapMs = 700, toneFreqHz = 800;
+String serialBuffer = "";
+bool stopRequested = false;
+
+void stopBuzzer() { noTone(BUZZER_PIN); digitalWrite(BUZZER_PIN, LOW); }
+
+bool waitInterruptible(unsigned long durationMs) {
+  unsigned long startTime = millis();
+  while (millis() - startTime < durationMs) {
+    while (Serial.available() > 0) {
+      char c = (char)Serial.read();
+      if (c == '\\r') continue;
+      if (c == '\\n') {
+        String cmd = serialBuffer; serialBuffer = ""; cmd.trim();
+        if (cmd.equalsIgnoreCase("STOP")) { stopRequested = true; stopBuzzer(); Serial.println("OK:STOP"); return false; }
+      } else if (serialBuffer.length() < 64) serialBuffer += c;
+    }
+    delay(2);
+  }
+  return true;
+}
+
+void playMorsePattern(const String& pattern) {
+  stopRequested = false; Serial.println("ACK:PLAY");
+  for (size_t i = 0; i < pattern.length(); i++) {
+    if (stopRequested) break;
+    char sym = pattern.charAt(i);
+    if (sym == '.') { tone(BUZZER_PIN, toneFreqHz); if (!waitInterruptible(dotMs)) break; stopBuzzer(); }
+    else if (sym == '-') { tone(BUZZER_PIN, toneFreqHz); if (!waitInterruptible(dashMs)) break; stopBuzzer(); }
+    else if (sym == ' ') { if (!waitInterruptible(digitGapMs)) break; continue; }
+    else continue;
+    if (i + 1 < pattern.length() && pattern.charAt(i + 1) != ' ') { if (!waitInterruptible(elemGapMs)) break; }
+  }
+  stopBuzzer();
+  if (!stopRequested) Serial.println("DONE:PLAY");
+}
+
+void playUnlockMelody() {
+  const int notes[] = { 523, 659, 784, 1047 }, durs[] = { 110, 110, 110, 320 };
+  for (int i = 0; i < 4; i++) { tone(BUZZER_PIN, notes[i]); delay(durs[i]); stopBuzzer(); delay(45); }
+  Serial.println("DONE:UNLOCK");
+}
+
+void playErrorBuzz() {
+  tone(BUZZER_PIN, 240); delay(150); stopBuzzer(); delay(60);
+  tone(BUZZER_PIN, 185); delay(220); stopBuzzer();
+  Serial.println("DONE:ERROR");
+}
+
+void handleConfig(const String& payload) {
+  int c1 = payload.indexOf(','), c2 = payload.indexOf(',', c1 + 1), c3 = payload.indexOf(',', c2 + 1), c4 = payload.indexOf(',', c3 + 1);
+  if (c1 < 0 || c2 < 0 || c3 < 0 || c4 < 0) { Serial.println("ERR:CONFIG_FORMAT"); return; }
+  dotMs = constrain(payload.substring(0, c1).toInt(), 50, 400);
+  dashMs = constrain(payload.substring(c1 + 1, c2).toInt(), 150, 1000);
+  elemGapMs = constrain(payload.substring(c2 + 1, c3).toInt(), 50, 400);
+  digitGapMs = constrain(payload.substring(c3 + 1, c4).toInt(), 250, 2000);
+  toneFreqHz = constrain(payload.substring(c4 + 1).toInt(), 300, 3000);
+  Serial.println("OK:CONFIG");
+}
+
+void processCommand(String cmd) {
+  cmd.trim(); if (cmd.length() == 0) return;
+  if (cmd.equalsIgnoreCase("PING")) Serial.println("PONG:EDTECHRA_MORSE_V1");
+  else if (cmd.equalsIgnoreCase("STOP")) { stopRequested = true; stopBuzzer(); Serial.println("OK:STOP"); }
+  else if (cmd.equalsIgnoreCase("UNLOCK")) playUnlockMelody();
+  else if (cmd.equalsIgnoreCase("ERROR")) playErrorBuzz();
+  else if (cmd.startsWith("CONFIG:")) handleConfig(cmd.substring(7));
+  else if (cmd.startsWith("PLAY:")) { String p = cmd.substring(5); p.trim(); if (p.length() > 0 && p.length() <= 32) playMorsePattern(p); else Serial.println("ERR:INVALID_PATTERN"); }
+  else Serial.println("ERR:UNKNOWN_CMD");
+}
+
+void setup() { pinMode(BUZZER_PIN, OUTPUT); stopBuzzer(); Serial.begin(115200); delay(250); Serial.println("READY:EDTECHRA_MORSE_V1"); }
+
+void loop() {
+  while (Serial.available() > 0) {
+    char c = (char)Serial.read();
+    if (c == '\\r') continue;
+    if (c == '\\n') { String cmd = serialBuffer; serialBuffer = ""; processCommand(cmd); }
+    else if (serialBuffer.length() < 64) serialBuffer += c;
+  }
+}`,
+    codeNotes: [
+      "Commands like `PLAY:...` and `CONFIG:dot,dash,gap,digitGap,freq` let the browser adjust Morse speed live without re-uploading code.",
+      "Your browser speakers stay completely silent — every dot, dash, unlock fanfare, and error buzz comes straight from your ESP32 passive buzzer on GPIO 18.",
+      "Close Arduino Serial Monitor before clicking Connect ESP32 in the locker challenge."
+    ],
+    interactiveApp: {
+      src: "apps/virtual-locker.html",
+      title: "🔐 Launch Secret Morse Locker Challenge",
+      subtitle: "Connect your ESP32 via USB (Chrome/Edge), listen to the Morse code beeps on your buzzer, and crack the 4-digit vault.",
+      height: 860
+    },
+    resultImg: "proj-virtual-locker",
+    resultText: "Click Play Morse Code in the vault below, listen carefully to the dots (short) and dashes (long) on your ESP32 buzzer, enter the 4-digit PIN, and watch the vault swing open!",
+    trouble: [
+      ["Buzzer sounds flat or fails to play unlock melody", "Make sure you wired a Passive Buzzer to GPIO 18 (active buzzers can only play one fixed pitch)."],
+      ["Web Serial cannot find the ESP32", "Use Chrome or Edge on desktop, close Arduino Serial Monitor, and use a USB data cable (not charge-only)."]
+    ],
+    challenge: "Switch to Hard speed (55 ms dots) and crack 3 secret locker codes in a row without using any hints!"
   }
 });

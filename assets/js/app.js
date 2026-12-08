@@ -710,7 +710,7 @@
       ["#s4", "4 Build"],
       ["#s5", hasCode ? "5 Code" : "5 Power Note"],
       ["#s6", hasCode ? "6 Upload" : "6 Test Power"],
-      ["#s7", "7 Result"],
+      ["#s7", proj.interactiveApp ? "7 Interactive Lab" : "7 Result"],
       ["#s8", "8 Fix"],
       ["#s9", "9 Challenge"],
       ["#s10", "10 Complete"]
@@ -812,9 +812,28 @@
       </section>
 
       <section class="sec" id="s7">
-        <div class="sec-head"><span class="sec-badge">Step 7</span><h2>See the Result</h2></div>
+        <div class="sec-head"><span class="sec-badge">Step 7</span><h2>${proj.interactiveApp ? "Interactive Working Environment" : "See the Result"}</h2></div>
         <p><b>Expected result:</b> ${renderInlineCode(proj.resultText)}</p>
-        ${diagramStage(proj.resultImg || proj.img, proj.name + " — Expected Result")}
+        ${proj.interactiveApp ? (() => {
+          const appSrc = (USE_CLEAN_URLS && !proj.interactiveApp.src.startsWith("/"))
+            ? "/" + proj.interactiveApp.src
+            : proj.interactiveApp.src;
+          const frameH = proj.interactiveApp.height || 820;
+          return `
+            <div class="interactive-env-card">
+              <div class="interactive-env-head">
+                <div>
+                  <div class="interactive-env-title">${esc(proj.interactiveApp.title)}</div>
+                  <div class="mut interactive-env-sub">${esc(proj.interactiveApp.subtitle || "")}</div>
+                </div>
+                <a class="btn primary" href="${esc(appSrc)}" target="_blank" rel="noopener noreferrer">Open in Full Tab ↗</a>
+              </div>
+              <div class="embedded-app-wrap">
+                <iframe class="embedded-app-iframe" src="${esc(appSrc)}" allow="serial" title="${esc(proj.interactiveApp.title)}" style="height:${frameH}px"></iframe>
+              </div>
+            </div>
+          `;
+        })() : diagramStage(proj.resultImg || proj.img, proj.name + " — Expected Result")}
       </section>
 
       <section class="sec" id="s8">

@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 820" role="img" aria-label="Virtual Buzzer Wire Game Wiring Diagram: ESP32 GPIO 25 to Buzzer (+), GND to Buzzer (-)">
+  <rect width="1200" height="820" fill="#ffffff"/>
+  <text x="44" y="54" font-family="system-ui,Segoe UI,sans-serif" font-size="30" font-weight="800" fill="#0f1f3d">Virtual Buzzer Wire Game — Wiring Diagram</text>
+  <text x="44" y="84" font-family="system-ui,Segoe UI,sans-serif" font-size="18" fill="#556581">ESP32 DevKit V1 (USB) | Buzzer: (+) GPIO 25, (−) GND</text>
+  <line x1="44" y1="100" x2="1156" y2="100" stroke="#e2e8f0" stroke-width="2"/>
+  <line x1="44" y1="100" x2="220" y2="100" stroke="#1d6fe8" stroke-width="4"/>
+
+  <!-- ESP32 DevKit V1 -->
+  <g transform="translate(150, 145)">
+    <rect x="0" y="0" width="180" height="515" rx="14" fill="#172745" stroke="#0f1f3d" stroke-width="3"/>
+    <path d="M52 44 V18 H68 V44 H84 V18 H100 V44 H116 V18 H128 V44" fill="none" stroke="#d4a017" stroke-width="4" stroke-linejoin="round"/>
+    <rect x="34" y="58" width="112" height="132" rx="6" fill="#cbd5e1" stroke="#94a3b8" stroke-width="2"/>
+    <text x="90" y="96" text-anchor="middle" font-family="system-ui,sans-serif" font-size="18" font-weight="800" fill="#0f1f3d">ESP-</text>
+    <text x="90" y="118" text-anchor="middle" font-family="system-ui,sans-serif" font-size="17" font-weight="800" fill="#0f1f3d">WROOM-32</text>
+    <text x="90" y="146" text-anchor="middle" font-family="system-ui,sans-serif" font-size="14" fill="#475569">DevKit V1</text>
+
+    <!-- USB -->
+    <rect x="64" y="498" width="52" height="24" rx="4" fill="#cbd5e1" stroke="#64748b" stroke-width="2"/>
+    <path d="M90 522 V592" stroke="#475569" stroke-width="8" stroke-linecap="round"/>
+    <rect x="20" y="592" width="140" height="36" rx="8" fill="#eef5ff" stroke="#1d6fe8" stroke-width="2"/>
+    <text x="90" y="616" text-anchor="middle" font-family="system-ui,sans-serif" font-size="15" font-weight="700" fill="#1d6fe8">USB to Computer</text>
+
+    <!-- Left Pins (GPIO 25 at y=264) -->
+    <g font-family="system-ui,sans-serif" font-size="14" fill="#64748b" text-anchor="end">
+      <circle cx="14" cy="68" r="4" fill="#172745" stroke="#eab308" stroke-width="2"/><text x="-10" y="73">EN</text>
+      <circle cx="14" cy="96" r="4" fill="#172745" stroke="#eab308" stroke-width="2"/><text x="-10" y="101">GPIO 36</text>
+      <circle cx="14" cy="124" r="4" fill="#172745" stroke="#eab308" stroke-width="2"/><text x="-10" y="129">GPIO 39</text>
+      <circle cx="14" cy="152" r="4" fill="#172745" stroke="#eab308" stroke-width="2"/><text x="-10" y="157">GPIO 34</text>
+      <circle cx="14" cy="180" r="4" fill="#172745" stroke="#eab308" stroke-width="2"/><text x="-10" y="185">GPIO 35</text>
+      <circle cx="14" cy="208" r="4" fill="#172745" stroke="#eab308" stroke-width="2"/><text x="-10" y="213">GPIO 32</text>
+      <circle cx="14" cy="236" r="4" fill="#172745" stroke="#eab308" stroke-width="2"/><text x="-10" y="241">GPIO 33</text>
+
+      <!-- Highlighted GPIO 25 -->
+      <rect x="-98" y="250" width="84" height="26" rx="13" fill="#fff7ed" stroke="#ea580c" stroke-width="2"/>
+      <circle cx="14" cy="264" r="5" fill="#ea580c" stroke="#ffffff" stroke-width="2"/>
+      <text x="-56" y="268" text-anchor="middle" font-weight="800" fill="#c2410c">GPIO 25</text>
+
+      <circle cx="14" cy="292" r="4" fill="#172745" stroke="#eab308" stroke-width="2"/><text x="-10" y="297">GPIO 26</text>
+      <circle cx="14" cy="320" r="4" fill="#172745" stroke="#eab308" stroke-width="2"/><text x="-10" y="325">GPIO 27</text>
+      <circle cx="14" cy="432" r="4" fill="#172745" stroke="#eab308" stroke-width="2"/><text x="-10" y="437">GND</text>
+      <circle cx="14" cy="460" r="4" fill="#172745" stroke="#eab308" stroke-width="2"/><text x="-10" y="465">VIN</text>
+    </g>
+
+    <!-- Right Pins (GND at y=432) -->
+    <g font-family="system-ui,sans-serif" font-size="14" fill="#64748b" text-anchor="start">
+      <circle cx="166" cy="68" r="4" fill="#172745" stroke="#eab308" stroke-width="2"/><text x="190" y="73">GPIO 23</text>
+      <circle cx="166" cy="96" r="4" fill="#172745" stroke="#eab308" stroke-width="2"/><text x="190" y="101">GPIO 22</text>
+      <rect x="184" y="418" width="64" height="26" rx="13" fill="#f1f5f9" stroke="#0f1f3d" stroke-width="2"/>
+      <circle cx="166" cy="432" r="5" fill="#0f1f3d" stroke="#ffffff" stroke-width="2"/>
+      <text x="216" y="436" text-anchor="middle" font-weight="800" fill="#0f1f3d">GND</text>
+      <circle cx="166" cy="460" r="4" fill="#172745" stroke="#eab308" stroke-width="2"/><text x="190" y="465">3V3</text>
+    </g>
+  </g>
+
+  <!-- Breadboard & Buzzer -->
+  <g transform="translate(640, 275)">
+    <rect x="0" y="0" width="470" height="285" rx="14" fill="#f8fafc" stroke="#1e293b" stroke-width="2.5"/>
+    <line x1="28" y1="22" x2="442" y2="22" stroke="#dc2626" stroke-width="2.5"/>
+    <line x1="28" y1="46" x2="442" y2="46" stroke="#2563eb" stroke-width="2.5"/>
+    <rect x="20" y="132" width="430" height="18" rx="4" fill="#e2e8f0"/>
+    <g transform="translate(235, 92)">
+      <line x1="-29" y1="45" x2="-29" y2="96" stroke="#94a3b8" stroke-width="5" stroke-linecap="round"/>
+      <line x1="31" y1="45" x2="31" y2="96" stroke="#94a3b8" stroke-width="5" stroke-linecap="round"/>
+      <circle cx="0" cy="0" r="56" fill="#1e293b" stroke="#0f172a" stroke-width="4"/>
+      <circle cx="0" cy="0" r="18" fill="#020617" stroke="#64748b" stroke-width="3"/>
+      <text x="-36" y="-22" font-family="system-ui,sans-serif" font-size="22" font-weight="900" fill="#fb923c">+</text>
+      <text x="26" y="-22" font-family="system-ui,sans-serif" font-size="24" font-weight="900" fill="#94a3b8">−</text>
+    </g>
+    <text x="235" y="16" text-anchor="middle" font-family="system-ui,sans-serif" font-size="20" font-weight="800" fill="#0f1f3d">3.3V Active Buzzer</text>
+    <text x="205" y="182" text-anchor="middle" font-family="system-ui,sans-serif" font-size="16" font-weight="800" fill="#ea580c">+</text>
+    <text x="265" y="182" text-anchor="middle" font-family="system-ui,sans-serif" font-size="18" font-weight="800" fill="#0f1f3d">−</text>
+  </g>
+
+  <!-- GPIO 25 (x=52, y=409) -> Buzzer (+) (x=846, y=487) -->
+  <path d="M 52 409 H 24 V 710 H 540 V 487 H 846 V 465" fill="none" stroke="#ea580c" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="846" cy="487" r="6" fill="#ea580c"/>
+
+  <!-- GND (x=398, y=577) -> Buzzer (-) (x=906, y=487) -->
+  <path d="M 398 577 H 560 V 538 H 906 V 465" fill="none" stroke="#0f1f3d" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="906" cy="538" r="6" fill="#0f1f3d"/>
+
+  <g transform="translate(44, 775)" font-family="system-ui,sans-serif" font-size="17" fill="#334155">
+    <text x="0" y="6" font-weight="800" fill="#0f1f3d">Wire Key:</text>
+    <line x1="100" y1="0" x2="136" y2="0" stroke="#ea580c" stroke-width="5"/><text x="146" y="6">GPIO 25 → Buzzer (+)</text>
+    <line x1="360" y1="0" x2="396" y2="0" stroke="#0f1f3d" stroke-width="5"/><text x="406" y="6">GND → Buzzer (−)</text>
+  </g>
+</svg>
