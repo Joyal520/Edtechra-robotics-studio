@@ -347,6 +347,20 @@ window.DIAGRAM_ASSETS = {
     "pins": "Passive Buzzer (+): GPIO 18; Passive Buzzer (-): GND",
     "kind": "reference"
   },
+  "proj-soilsense-monitor": {
+    "path": "assets/diagrams/projects/soilsense-monitor.jpg",
+    "alt": "SoilSense – Smart Soil Moisture Monitor: ESP32 microcontroller reading capacitive soil moisture sensor with live digital gauge.",
+    "title": "SoilSense – Smart Soil Moisture Monitor",
+    "pins": "Sensor VCC: 3V3; Sensor GND: GND; Sensor AOUT: GPIO 34",
+    "kind": "reference"
+  },
+  "wiring-soilsense-monitor": {
+    "path": "assets/diagrams/wiring/soilsense-monitor__wiring.svg",
+    "alt": "SoilSense Wiring Diagram: Capacitive Soil Moisture Sensor VCC to 3V3, GND to GND, AOUT to ESP32 GPIO 34",
+    "title": "SoilSense — ESP32 & Soil Sensor Wiring",
+    "pins": "VCC: 3V3; GND: GND; AOUT: GPIO 34",
+    "kind": "wiring"
+  },
   "wiring-virtual-buzzer-wire": {
     "path": "assets/diagrams/wiring/virtual-buzzer-wire__wiring.svg",
     "alt": "Virtual Buzzer Wire Game Wiring Diagram: ESP32 GPIO 25 to Buzzer (+), GND to Buzzer (-)",
@@ -768,6 +782,12 @@ window.CIRCUIT_BY_SLUG = {
     "wiring": "soil-traffic-circuit",
     "pins": "Soil VCC: 3.3V, GND: GND, AO: GPIO 34; Red: GPIO 25 (220 Ω); Yellow: GPIO 26 (220 Ω); Green: GPIO 27 (220 Ω)",
     "notes": "Analogue output AO on safe 3.3V ADC GPIO 34; 220 Ω series resistor per LED"
+  },
+  "soilsense-monitor": {
+    "wiring": "wiring-soilsense-monitor",
+    "pins": "Sensor VCC: 3V3, GND: GND, AOUT: GPIO 34",
+    "notes": "OK: 3.3V safe ADC1 input on GPIO 34 at 115200 baud",
+    "schematic": "schematic-soil-moisture-detector"
   },
   "esp32-interactive-mini-piano": {
     "wiring": "wiring-esp32-interactive-mini-piano",

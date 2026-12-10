@@ -711,8 +711,8 @@
       ["#s5", hasCode ? "5 Code" : "5 Power Note"],
       ["#s6", hasCode ? "6 Upload" : "6 Test Power"],
       ["#s7", proj.interactiveApp ? "7 Interactive Lab" : "7 Result"],
-      ["#s8", "8 Fix"],
-      ["#s9", "9 Challenge"],
+      ["#s8", proj.experiments ? "8 Experiments" : "8 Fix"],
+      ["#s9", proj.quiz ? "9 Quiz & Challenge" : "9 Challenge"],
       ["#s10", "10 Complete"]
     ];
 
@@ -760,6 +760,12 @@
         <div class="sec-head"><span class="sec-badge">Step 1</span><h2>Discover</h2></div>
         <p>${renderInlineCode(proj.explain)}</p>
         <p><b>Goal:</b> ${renderInlineCode(proj.objective)}</p>
+        ${proj.objectivesList ? `
+          <h3>Learning Objectives</h3>
+          <ul class="obj-list">
+            ${proj.objectivesList.map(o => `<li>${renderInlineCode(o)}</li>`).join("")}
+          </ul>
+        ` : ""}
         ${diagramStage(proj.img, proj.name, "", true)}
       </section>
 
@@ -837,7 +843,34 @@
       </section>
 
       <section class="sec" id="s8">
-        <div class="sec-head"><span class="sec-badge">Step 8</span><h2>Troubleshooting</h2></div>
+        <div class="sec-head"><span class="sec-badge">Step 8</span><h2>${proj.experiments ? "Experiments, Observations &amp; Troubleshooting" : "Troubleshooting"}</h2></div>
+        ${proj.experiments ? `
+          <div class="exp-block">
+            <h3>Practical Experiments</h3>
+            <ul class="obj-list">
+              ${proj.experiments.list.map(e => `<li>${renderInlineCode(e)}</li>`).join("")}
+            </ul>
+            <h3>Observation Table</h3>
+            <p class="mut" style="font-size:13px;margin-top:0">Record your Raw ADC, Moisture %, and observations below (saved automatically in this browser).</p>
+            <div class="obs-table-wrap">
+              <table class="obs-table">
+                <thead>
+                  <tr><th>Soil Condition</th><th>Raw ADC</th><th>Moisture %</th><th>Observation</th></tr>
+                </thead>
+                <tbody>
+                  ${proj.experiments.rows.map(r => `
+                    <tr>
+                      <td><b>${esc(r.label)}</b></td>
+                      <td><input class="obs-input" type="text" data-obs="${esc(r.key)}:adc" placeholder="e.g. 2950" aria-label="${esc(r.label)} Raw ADC"></td>
+                      <td><input class="obs-input" type="text" data-obs="${esc(r.key)}:pct" placeholder="e.g. 14%" aria-label="${esc(r.label)} Moisture %"></td>
+                      <td><input class="obs-input" type="text" data-obs="${esc(r.key)}:note" placeholder="${esc(r.placeholder)}" aria-label="${esc(r.label)} Observation"></td>
+                    </tr>`).join("")}
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <h3 style="margin-top:20px">Troubleshooting</h3>
+        ` : ""}
         <div class="grid">
           ${proj.trouble.map(t => `
             <div class="card"><div class="b">
@@ -850,12 +883,40 @@
       </section>
 
       <section class="sec" id="s9">
-        <div class="sec-head"><span class="sec-badge">Step 9</span><h2>Practical Challenge</h2></div>
+        <div class="sec-head"><span class="sec-badge">Step 9</span><h2>${proj.quiz ? "Knowledge Check &amp; Challenge" : "Practical Challenge"}</h2></div>
+        ${proj.quiz ? `
+          <div class="quiz-box" id="quiz-box">
+            <h3>Knowledge Check</h3>
+            <p class="mut" style="font-size:13px;margin-top:0">Select the best answer for each question to check your understanding.</p>
+            <div class="quiz-list">
+              ${proj.quiz.map((item, qi) => `
+                <div class="quiz-item" data-qi="${qi}">
+                  <div class="quiz-q">${qi + 1}. ${renderInlineCode(item.q)}</div>
+                  <div class="quiz-opts">
+                    ${item.options.map((opt, oi) => `
+                      <button type="button" class="quiz-opt" data-qi="${qi}" data-oi="${oi}">${renderInlineCode(opt)}</button>
+                    `).join("")}
+                  </div>
+                  <div class="quiz-fb" id="quiz-fb-${qi}"></div>
+                </div>`).join("")}
+            </div>
+          </div>
+          <h3 style="margin-top:20px">Final Project Challenge</h3>
+        ` : ""}
         <p>${renderInlineCode(proj.challenge)}</p>
       </section>
 
       <section class="sec" id="s10">
         <div class="sec-head"><span class="sec-badge">Step 10</span><h2>Complete</h2></div>
+        ${(proj.experiments || proj.quiz) ? `
+          <div class="comp-checklist">
+            <h3>Completion Checklist &amp; Reflection</h3>
+            <label class="chk-row"><input type="checkbox" data-chk="wired"> <span>Sensor wired to ESP32 (<code>VCC → 3V3</code>, <code>GND → GND</code>, <code>AOUT → GPIO 34</code>)</span></label>
+            <label class="chk-row"><input type="checkbox" data-chk="uploaded"> <span>Arduino sketch uploaded and tested via SoilSense Monitor or Simulator</span></label>
+            <label class="chk-row"><input type="checkbox" data-chk="recorded"> <span>Dry, Moderate, and Wet soil readings recorded in the observation table</span></label>
+            <textarea class="obs-input reflection-box" rows="2" data-obs="reflection" placeholder="Reflection: What did you learn about how raw ADC values relate to soil moisture %?"></textarea>
+          </div>
+        ` : ""}
         <div class="between">
           <button class="btn ${isDone ? "ok" : ""}" id="btn-complete" type="button">
             ${isDone ? "Completed ✓ (Tap to undo)" : opts.completeLabel}
@@ -868,6 +929,47 @@
     app.innerHTML = html;
     wireJumpLinks(app);
     if (hasCode) wireCodeWidgets(app, codeMap);
+    if (proj.experiments) {
+      const obsKey = "edtechra_obs_" + proj.id;
+      let saved = {};
+      try { saved = JSON.parse(localStorage.getItem(obsKey) || "{}"); } catch {}
+      app.querySelectorAll("[data-obs]").forEach(el => {
+        const k = el.dataset.obs;
+        if (saved[k]) el.value = saved[k];
+        el.addEventListener("input", () => {
+          saved[k] = el.value;
+          try { localStorage.setItem(obsKey, JSON.stringify(saved)); } catch {}
+        });
+      });
+      app.querySelectorAll("[data-chk]").forEach(el => {
+        const k = "chk:" + el.dataset.chk;
+        if (saved[k]) el.checked = true;
+        el.addEventListener("change", () => {
+          saved[k] = el.checked;
+          try { localStorage.setItem(obsKey, JSON.stringify(saved)); } catch {}
+        });
+      });
+    }
+    if (proj.quiz) {
+      app.querySelectorAll(".quiz-opt").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const qi = Number(btn.dataset.qi);
+          const oi = Number(btn.dataset.oi);
+          const item = proj.quiz[qi];
+          const wrap = btn.closest(".quiz-item");
+          wrap.querySelectorAll(".quiz-opt").forEach((b, idx) => {
+            b.classList.remove("correct", "wrong");
+            if (idx === item.answer) b.classList.add("correct");
+            else if (idx === oi) b.classList.add("wrong");
+          });
+          const fb = $(`#quiz-fb-${qi}`);
+          if (fb) {
+            fb.textContent = oi === item.answer ? "✓ Correct!" : "✗ Not quite — check the highlighted correct answer.";
+            fb.className = "quiz-fb " + (oi === item.answer ? "ok" : "err");
+          }
+        });
+      });
+    }
     $("#btn-complete").addEventListener("click", opts.onToggleComplete);
   }
 

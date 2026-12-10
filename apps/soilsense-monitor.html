@@ -1,0 +1,1536 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SoilSense — ESP32 Soil Moisture Monitor</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap');
+
+    :root {
+      color-scheme: dark;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background-color: #0b1120;
+      color: #f1f5f9;
+      margin: 0;
+      overflow-x: hidden;
+    }
+
+    .font-mono-code {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    .gauge-arc {
+      transition: stroke-dashoffset 0.55s cubic-bezier(0.22, 1, 0.36, 1), stroke 0.4s ease;
+    }
+
+    .soil-fill {
+      transition: height 0.55s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.4s ease;
+    }
+
+    .pulse-dot {
+      animation: pulseRing 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+    }
+
+    @keyframes pulseRing {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(1.25); }
+    }
+
+    /* Custom range slider */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 6px;
+      border-radius: 999px;
+      background: #1e293b;
+      border: 1px solid #334155;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #10b981;
+      border: 2px solid #ecfdf5;
+      margin-top: -7px;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+      transition: transform 0.15s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.12);
+    }
+
+    /* Subtle scrollbar for serial log & code */
+    .custom-scroll::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: #0f172a;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 999px;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-[#0b1120] text-slate-100 antialiased selection:bg-emerald-500/30 selection:text-emerald-200">
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm pointer-events-none"></div>
+
+  <!-- Top Navigation Bar -->
+  <header class="sticky top-0 z-30 border-b border-slate-800/80 bg-[#0b1120]/90 backdrop-blur-md">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <!-- Brand -->
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500/20 to-cyan-500/20 border border-emerald-500/40 flex items-center justify-center shadow-lg shadow-emerald-950/40">
+          <i data-lucide="droplets" class="w-5 h-5 text-emerald-400"></i>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-base sm:text-lg font-bold tracking-tight text-white">SoilSense</h1>
+            <span class="text-[11px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-slate-800 text-cyan-300 border border-slate-700">ESP32</span>
+          </div>
+          <p class="text-xs text-slate-400 hidden sm:block">Live Soil Moisture Sensor Telemetry</p>
+        </div>
+      </div>
+
+      <!-- Connection Status & Actions -->
+      <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+        <!-- Status Pill -->
+        <div id="statusBadge" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-800/90 text-slate-300 border border-slate-700">
+          <span id="statusDot" class="w-2 h-2 rounded-full bg-slate-500"></span>
+          <span id="statusText">ESP32 Disconnected</span>
+        </div>
+
+        <!-- Sound Alert Toggle -->
+        <button id="soundToggleBtn" type="button" title="Toggle dry-soil audio alert" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition">
+          <i id="soundIcon" data-lucide="volume-x" class="w-4 h-4 text-slate-400"></i>
+          <span class="hidden md:inline" id="soundLabel">Alert Off</span>
+        </button>
+
+        <!-- Baud Rate -->
+        <select id="baudSelect" aria-label="Serial baud rate" class="px-2.5 py-1.5 rounded-lg text-xs font-mono-code bg-slate-800 text-slate-200 border border-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500/50">
+          <option value="115200" selected>115200 baud</option>
+          <option value="9600">9600 baud</option>
+        </select>
+
+        <!-- Simulator Toggle -->
+        <button id="simToggleBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-300 border border-indigo-500/40 transition">
+          <i data-lucide="cpu" class="w-4 h-4"></i>
+          <span id="simBtnText">Simulate ESP32</span>
+        </button>
+
+        <!-- Connect / Disconnect USB Button -->
+        <button id="connectBtn" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-500 hover:bg-emerald-400 text-slate-950 shadow-md shadow-emerald-500/20 transition">
+          <i id="connectIcon" data-lucide="usb" class="w-4 h-4"></i>
+          <span id="connectBtnText">Connect ESP32</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Navigation Tabs -->
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 flex items-center gap-1 border-t border-slate-800/60 overflow-x-auto">
+      <button type="button" data-tab="dashboard" class="tab-btn px-4 py-2.5 text-xs sm:text-sm font-semibold border-b-2 border-emerald-400 text-emerald-300 whitespace-nowrap transition flex items-center gap-1.5">
+        <i data-lucide="gauge" class="w-4 h-4"></i>
+        Live Monitor
+      </button>
+      <button type="button" data-tab="calibration" class="tab-btn px-4 py-2.5 text-xs sm:text-sm font-medium border-b-2 border-transparent text-slate-400 hover:text-slate-200 whitespace-nowrap transition flex items-center gap-1.5">
+        <i data-lucide="sliders-horizontal" class="w-4 h-4"></i>
+        Calibration &amp; Alerts
+      </button>
+      <button type="button" data-tab="serial" class="tab-btn px-4 py-2.5 text-xs sm:text-sm font-medium border-b-2 border-transparent text-slate-400 hover:text-slate-200 whitespace-nowrap transition flex items-center gap-1.5">
+        <i data-lucide="terminal" class="w-4 h-4"></i>
+        Serial Console
+      </button>
+      <button type="button" data-tab="firmware" class="tab-btn px-4 py-2.5 text-xs sm:text-sm font-medium border-b-2 border-transparent text-slate-400 hover:text-slate-200 whitespace-nowrap transition flex items-center gap-1.5">
+        <i data-lucide="code-2" class="w-4 h-4"></i>
+        ESP32 Sketch &amp; Wiring
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+
+    <!-- Web Serial Compatibility / Notice Banner (shown dynamically if needed) -->
+    <div id="infoBanner" class="hidden rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs sm:text-sm text-amber-200 flex items-start justify-between gap-3">
+      <div class="flex items-start gap-2.5">
+        <i data-lucide="info" class="w-4 h-4 text-amber-400 shrink-0 mt-0.5"></i>
+        <p id="infoBannerText"></p>
+      </div>
+      <button id="dismissBannerBtn" type="button" class="text-amber-300 hover:text-white shrink-0">
+        <i data-lucide="x" class="w-4 h-4"></i>
+      </button>
+    </div>
+
+    <!-- Dry Soil Alert Banner (visible when connected & moisture below threshold) -->
+    <div id="dryAlertBanner" class="hidden rounded-xl border border-rose-500/50 bg-rose-500/15 px-4 py-3 text-xs sm:text-sm text-rose-100 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5">
+        <span class="w-2.5 h-2.5 rounded-full bg-rose-500 pulse-dot shrink-0"></span>
+        <span><strong class="text-rose-200">Dry Soil Alert:</strong> Moisture level (<span id="alertCurrentPct">0</span>%) is below your <span id="alertThresholdPct">30</span>% threshold. Watering recommended.</span>
+      </div>
+      <button id="ackAlertBtn" type="button" class="px-2.5 py-1 rounded-md bg-rose-500/25 hover:bg-rose-500/40 text-rose-100 text-xs font-semibold border border-rose-400/30 transition shrink-0">
+        Dismiss
+      </button>
+    </div>
+
+    <!-- ==================== TAB 1: LIVE MONITOR ==================== -->
+    <section id="tab-dashboard" class="tab-panel space-y-6">
+
+      <!-- Simulator Control Strip (only shown when Simulator is active) -->
+      <div id="simControlBar" class="hidden rounded-2xl border border-indigo-500/40 bg-indigo-950/30 p-4 sm:p-5">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div class="flex items-center gap-3">
+            <div class="w-9 h-9 rounded-lg bg-indigo-500/20 border border-indigo-400/30 flex items-center justify-center shrink-0">
+              <i data-lucide="activity" class="w-5 h-5 text-indigo-300"></i>
+            </div>
+            <div>
+              <h2 class="text-sm font-semibold text-indigo-100">Virtual ESP32 Sensor Simulator</h2>
+              <p class="text-xs text-indigo-300/80">Drag the moisture slider or pick a soil preset to test live telemetry &amp; alerts.</p>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" data-preset="14" class="sim-preset px-2.5 py-1.5 rounded-lg text-xs font-medium bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 transition">Bone Dry (14%)</button>
+            <button type="button" data-preset="56" class="sim-preset px-2.5 py-1.5 rounded-lg text-xs font-medium bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 transition">Optimal (56%)</button>
+            <button type="button" data-preset="88" class="sim-preset px-2.5 py-1.5 rounded-lg text-xs font-medium bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/30 transition">Saturated (88%)</button>
+            <button id="simDriftBtn" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600 transition flex items-center gap-1.5">
+              <i data-lucide="waves" class="w-3.5 h-3.5"></i>
+              <span id="simDriftLabel">Auto-Drift: On</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="mt-4 flex items-center gap-4">
+          <span class="text-xs font-medium text-slate-400 w-16">Dry 0%</span>
+          <input id="simMoistureSlider" type="range" min="0" max="100" value="54" class="flex-1" />
+          <span class="text-xs font-medium text-slate-400 w-20 text-right">Wet 100%</span>
+          <span id="simSliderReadout" class="text-xs font-mono-code font-semibold text-indigo-200 bg-indigo-500/20 px-2.5 py-1 rounded-md border border-indigo-400/30 w-14 text-center">54%</span>
+        </div>
+      </div>
+
+      <!-- Primary Grid: Gauge Card + Telemetry & Chart -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+        <!-- Left Column: Hero Moisture Gauge & Soil Column -->
+        <div class="lg:col-span-5 rounded-2xl border border-slate-800 bg-slate-900/80 p-5 sm:p-6 flex flex-col justify-between shadow-xl shadow-black/25">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-semibold text-slate-200">Soil Moisture Level</h2>
+              <p id="sensorPinCaption" class="text-xs text-slate-400">ESP32 ADC Pin GPIO 34</p>
+            </div>
+            <span id="moistureConditionPill" class="px-3 py-1 rounded-full text-xs font-semibold bg-slate-800 text-slate-400 border border-slate-700">
+              Standby
+            </span>
+          </div>
+
+          <!-- Disconnected Overlay Prompt OR Active Gauge -->
+          <div class="my-6 flex flex-col items-center justify-center relative">
+            <!-- SVG Radial Gauge -->
+            <div class="relative w-60 h-60 sm:w-64 sm:h-64 flex items-center justify-center">
+              <svg viewBox="0 0 220 220" class="w-full h-full -rotate-[225deg]">
+                <!-- Background Track (270 deg arc) -->
+                <circle
+                  cx="110" cy="110" r="88"
+                  fill="none"
+                  stroke="#1e293b"
+                  stroke-width="16"
+                  stroke-linecap="round"
+                  stroke-dasharray="414.69 552.92"
+                />
+                <!-- Active Moisture Arc -->
+                <circle
+                  id="gaugeProgressArc"
+                  class="gauge-arc"
+                  cx="110" cy="110" r="88"
+                  fill="none"
+                  stroke="#334155"
+                  stroke-width="16"
+                  stroke-linecap="round"
+                  stroke-dasharray="414.69 552.92"
+                  stroke-dashoffset="414.69"
+                />
+              </svg>
+
+              <!-- Center Readout -->
+              <div class="absolute inset-0 flex flex-col items-center justify-center text-center px-6">
+                <div class="flex items-baseline justify-center">
+                  <span id="moistureBigValue" class="text-5xl sm:text-6xl font-extrabold tracking-tight text-slate-500 font-mono-code">--</span>
+                  <span id="moistureUnit" class="text-xl font-bold text-slate-500 ml-1">%</span>
+                </div>
+                <p id="gaugeSubtext" class="mt-1.5 text-xs font-medium text-slate-400 max-w-[160px]">
+                  Connect ESP32 to read live moisture
+                </p>
+              </div>
+            </div>
+
+            <!-- Scale Legend -->
+            <div class="w-full max-w-xs flex items-center justify-between text-[11px] font-medium text-slate-500 -mt-3 px-4">
+              <span>0% Dry</span>
+              <span>50% Ideal</span>
+              <span>100% Wet</span>
+            </div>
+          </div>
+
+          <!-- Soil Saturation Bar & Disconnected CTA -->
+          <div class="space-y-4">
+            <!-- Disconnected Quick Action Box -->
+            <div id="disconnectedPromptBox" class="rounded-xl border border-dashed border-slate-700 bg-slate-950/60 p-4 text-center space-y-3">
+              <p class="text-xs text-slate-300 leading-relaxed">
+                Plug your <strong>ESP32</strong> into USB and click <strong>Connect ESP32</strong> to stream readings from your soil moisture sensor, or test the interface with the built-in simulator.
+              </p>
+              <div class="flex flex-wrap items-center justify-center gap-2">
+                <button id="heroConnectBtn" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-emerald-500 hover:bg-emerald-400 text-slate-950 transition">
+                  <i data-lucide="usb" class="w-4 h-4"></i>
+                  Connect ESP32
+                </button>
+                <button id="heroSimBtn" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-indigo-300 border border-indigo-500/30 transition">
+                  <i data-lucide="play" class="w-4 h-4"></i>
+                  Try Simulator
+                </button>
+              </div>
+            </div>
+
+            <!-- Active Moisture Zone Strip (shown when connected) -->
+            <div id="connectedZoneBox" class="hidden rounded-xl border border-slate-800 bg-slate-950/60 p-3.5 space-y-2.5">
+              <div class="flex items-center justify-between text-xs">
+                <span class="text-slate-400 font-medium">Moisture Zones</span>
+                <span id="recommendationText" class="font-semibold text-emerald-300">Soil moisture is healthy</span>
+              </div>
+              <div class="relative h-2.5 rounded-full overflow-hidden flex bg-slate-800">
+                <div class="w-[30%] bg-rose-500/80" title="Dry (0-30%)"></div>
+                <div class="w-[45%] bg-emerald-500/80" title="Optimal (30-75%)"></div>
+                <div class="w-[25%] bg-sky-500/80" title="Saturated (75-100%)"></div>
+              </div>
+              <div class="relative h-2">
+                <div id="zonePointer" class="absolute -top-1 w-3 h-3 -ml-1.5 rounded-full bg-white border-2 border-slate-950 shadow transition-all duration-500" style="left: 0%;"></div>
+              </div>
+              <div class="flex justify-between text-[10px] text-slate-500 font-medium">
+                <span>Dry (&lt;30%)</span>
+                <span>Optimal (30–75%)</span>
+                <span>Wet (&gt;75%)</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Column: KPI Cards + Real-Time Trend Chart -->
+        <div class="lg:col-span-7 flex flex-col gap-6">
+
+          <!-- 4 Metric Cards -->
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
+            <div class="rounded-2xl border border-slate-800 bg-slate-900/80 p-4">
+              <div class="flex items-center justify-between text-slate-400 text-xs mb-1.5">
+                <span>Raw ADC</span>
+                <i data-lucide="cpu" class="w-3.5 h-3.5 text-cyan-400"></i>
+              </div>
+              <div id="metricRawAdc" class="text-xl sm:text-2xl font-bold font-mono-code text-white">--</div>
+              <p class="text-[11px] text-slate-500 mt-0.5">12-bit (0–4095)</p>
+            </div>
+
+            <div class="rounded-2xl border border-slate-800 bg-slate-900/80 p-4">
+              <div class="flex items-center justify-between text-slate-400 text-xs mb-1.5">
+                <span>Sensor Voltage</span>
+                <i data-lucide="zap" class="w-3.5 h-3.5 text-amber-400"></i>
+              </div>
+              <div id="metricVoltage" class="text-xl sm:text-2xl font-bold font-mono-code text-white">-- V</div>
+              <p class="text-[11px] text-slate-500 mt-0.5">3.3V ADC ref</p>
+            </div>
+
+            <div class="rounded-2xl border border-slate-800 bg-slate-900/80 p-4">
+              <div class="flex items-center justify-between text-slate-400 text-xs mb-1.5">
+                <span>Session Avg</span>
+                <i data-lucide="bar-chart-2" class="w-3.5 h-3.5 text-emerald-400"></i>
+              </div>
+              <div id="metricAvg" class="text-xl sm:text-2xl font-bold font-mono-code text-white">--%</div>
+              <p id="metricMinMax" class="text-[11px] text-slate-500 mt-0.5">Min -- / Max --</p>
+            </div>
+
+            <div class="rounded-2xl border border-slate-800 bg-slate-900/80 p-4">
+              <div class="flex items-center justify-between text-slate-400 text-xs mb-1.5">
+                <span>Last Update</span>
+                <i data-lucide="clock" class="w-3.5 h-3.5 text-indigo-400"></i>
+              </div>
+              <div id="metricLastTime" class="text-base sm:text-lg font-bold font-mono-code text-white pt-1">--:--:--</div>
+              <p id="metricSampleCount" class="text-[11px] text-slate-500 mt-0.5">0 samples</p>
+            </div>
+          </div>
+
+          <!-- Real-Time Chart Card -->
+          <div class="rounded-2xl border border-slate-800 bg-slate-900/80 p-5 flex-1 flex flex-col shadow-xl shadow-black/25">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+              <div>
+                <h2 class="text-sm font-semibold text-slate-200">Live Moisture History</h2>
+                <p class="text-xs text-slate-400">Rolling window of the last 60 ESP32 readings</p>
+              </div>
+              <div class="flex items-center gap-2">
+                <button id="pauseChartBtn" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition">
+                  <i id="pauseChartIcon" data-lucide="pause" class="w-3.5 h-3.5"></i>
+                  <span id="pauseChartLabel">Pause</span>
+                </button>
+                <button id="clearHistoryBtn" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition">
+                  <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                  Clear
+                </button>
+                <button id="exportCsvBtn" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 transition">
+                  <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                  Export CSV
+                </button>
+              </div>
+            </div>
+
+            <div class="relative h-64 sm:h-72 w-full">
+              <canvas id="moistureChart"></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: CALIBRATION & ALERTS ==================== -->
+    <section id="tab-calibration" class="tab-panel hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <!-- ADC Calibration Card -->
+        <div class="rounded-2xl border border-slate-800 bg-slate-900/80 p-5 sm:p-6 space-y-5">
+          <div>
+            <h2 class="text-base font-semibold text-white">Sensor ADC Calibration</h2>
+            <p class="text-xs text-slate-400 mt-1">
+              Capacitive sensors output a higher ADC value in dry air and a lower value in water. Tune these endpoints to match your exact ESP32 sensor probe.
+            </p>
+          </div>
+
+          <!-- Live Raw ADC Indicator -->
+          <div class="rounded-xl bg-slate-950/70 border border-slate-800 p-4 flex items-center justify-between">
+            <div>
+              <span class="text-xs text-slate-400 block">Current Live Raw ADC</span>
+              <span id="calLiveAdc" class="text-2xl font-bold font-mono-code text-cyan-300">--</span>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button id="captureDryBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30 transition">
+                Set as Dry (0%)
+              </button>
+              <button id="captureWetBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/30 transition">
+                Set as Wet (100%)
+              </button>
+            </div>
+          </div>
+
+          <!-- Dry ADC Input -->
+          <div class="space-y-2">
+            <div class="flex items-center justify-between text-xs">
+              <label for="dryAdcInput" class="font-medium text-slate-300">Dry Air Value (0% Moisture)</label>
+              <span id="dryAdcLabel" class="font-mono-code font-semibold text-amber-300">3200</span>
+            </div>
+            <input id="dryAdcInput" type="range" min="0" max="4095" value="3200" class="w-full" />
+          </div>
+
+          <!-- Wet ADC Input -->
+          <div class="space-y-2">
+            <div class="flex items-center justify-between text-xs">
+              <label for="wetAdcInput" class="font-medium text-slate-300">Submerged Water Value (100% Moisture)</label>
+              <span id="wetAdcLabel" class="font-mono-code font-semibold text-sky-300">1350</span>
+            </div>
+            <input id="wetAdcInput" type="range" min="0" max="4095" value="1350" class="w-full" />
+          </div>
+
+          <div class="flex items-center justify-between pt-2 border-t border-slate-800">
+            <button id="resetCalBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition">
+              Reset Defaults (3200 / 1350)
+            </button>
+            <span class="text-[11px] text-slate-500">Saved automatically</span>
+          </div>
+        </div>
+
+        <!-- Threshold & Alert Settings -->
+        <div class="rounded-2xl border border-slate-800 bg-slate-900/80 p-5 sm:p-6 space-y-5">
+          <div>
+            <h2 class="text-base font-semibold text-white">Alert Thresholds &amp; Zones</h2>
+            <p class="text-xs text-slate-400 mt-1">
+              Set the moisture threshold that triggers the dry-soil warning banner and optional audio chime.
+            </p>
+          </div>
+
+          <div class="space-y-2">
+            <div class="flex items-center justify-between text-xs">
+              <label for="dryThresholdInput" class="font-medium text-slate-300">Dry Alert Threshold</label>
+              <span id="dryThresholdLabel" class="font-mono-code font-semibold text-rose-300">30%</span>
+            </div>
+            <input id="dryThresholdInput" type="range" min="5" max="70" value="30" class="w-full" />
+            <p class="text-[11px] text-slate-500">Alert activates when live moisture drops below this percentage.</p>
+          </div>
+
+          <div class="space-y-2">
+            <div class="flex items-center justify-between text-xs">
+              <label for="wetThresholdInput" class="font-medium text-slate-300">Saturated / Wet Threshold</label>
+              <span id="wetThresholdLabel" class="font-mono-code font-semibold text-sky-300">75%</span>
+            </div>
+            <input id="wetThresholdInput" type="range" min="55" max="95" value="75" class="w-full" />
+            <p class="text-[11px] text-slate-500">Readings above this percentage are flagged as Saturated / Wet.</p>
+          </div>
+
+          <!-- Supported Serial Formats Info -->
+          <div class="rounded-xl bg-slate-950/70 border border-slate-800 p-4 space-y-2">
+            <h3 class="text-xs font-semibold text-slate-200 flex items-center gap-1.5">
+              <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400"></i>
+              Auto-Detected ESP32 Serial Formats
+            </h3>
+            <p class="text-xs text-slate-400">SoilSense parses any of these newline-terminated Serial outputs automatically:</p>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 font-mono-code text-[11px] text-cyan-300">
+              <div class="bg-slate-900 rounded-lg px-2.5 py-1.5 border border-slate-800">{"raw":2150,"moisture":57}</div>
+              <div class="bg-slate-900 rounded-lg px-2.5 py-1.5 border border-slate-800">2150</div>
+              <div class="bg-slate-900 rounded-lg px-2.5 py-1.5 border border-slate-800">MOISTURE:57</div>
+              <div class="bg-slate-900 rounded-lg px-2.5 py-1.5 border border-slate-800">RAW:2150,PCT:57</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: SERIAL CONSOLE ==================== -->
+    <section id="tab-serial" class="tab-panel hidden space-y-4">
+      <div class="rounded-2xl border border-slate-800 bg-slate-900/80 p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-base font-semibold text-white">ESP32 Serial Monitor</h2>
+            <p class="text-xs text-slate-400">Inspect raw incoming USB serial lines or inject a test line manually.</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="clearConsoleBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition">
+              Clear Log
+            </button>
+          </div>
+        </div>
+
+        <!-- Console Output -->
+        <div id="serialLogBox" class="custom-scroll h-72 overflow-y-auto rounded-xl bg-[#070b14] border border-slate-800 p-4 font-mono-code text-xs space-y-1 text-slate-300">
+          <div class="text-slate-500">[System] Serial console ready. Connect your ESP32 or start the Simulator.</div>
+        </div>
+
+        <!-- Manual Line Injector (for testing parser without hardware) -->
+        <form id="injectForm" class="flex flex-col sm:flex-row gap-2">
+          <input
+            id="injectInput"
+            type="text"
+            placeholder='Test parser — e.g. {"raw":1890,"moisture":71} or 2400'
+            class="flex-1 rounded-lg bg-slate-950 border border-slate-700 px-3.5 py-2 text-xs font-mono-code text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/50"
+          />
+          <button type="submit" class="px-4 py-2 rounded-lg text-xs font-semibold bg-cyan-500 hover:bg-cyan-400 text-slate-950 transition shrink-0">
+            Inject Sample Line
+          </button>
+        </form>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 4: ESP32 SKETCH & WIRING ==================== -->
+    <section id="tab-firmware" class="tab-panel hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <!-- Wiring Card -->
+        <div class="lg:col-span-5 rounded-2xl border border-slate-800 bg-slate-900/80 p-5 sm:p-6 space-y-4">
+          <div>
+            <h2 class="text-base font-semibold text-white">Hardware Wiring Guide</h2>
+            <p class="text-xs text-slate-400 mt-1">Connect a capacitive or resistive soil moisture sensor to your ESP32 using 3 jumper wires.</p>
+          </div>
+
+          <!-- Clean Inline SVG Pinout Diagram -->
+          <div class="rounded-xl bg-slate-950 border border-slate-800 p-4">
+            <svg viewBox="0 0 360 190" class="w-full h-auto" role="img" aria-label="ESP32 to Soil Moisture Sensor wiring diagram">
+              <!-- ESP32 Board -->
+              <rect x="16" y="20" width="118" height="150" rx="10" fill="#1e293b" stroke="#475569" stroke-width="2" />
+              <rect x="44" y="8" width="62" height="16" rx="3" fill="#64748b" />
+              <text x="75" y="45" fill="#e2e8f0" font-size="13" font-weight="700" text-anchor="middle" font-family="Inter, sans-serif">ESP32</text>
+              <text x="75" y="61" fill="#94a3b8" font-size="9" text-anchor="middle" font-family="JetBrains Mono, monospace">DevKit V1</text>
+
+              <!-- ESP32 Pins -->
+              <circle cx="122" cy="86" r="5" fill="#ef4444" />
+              <text x="110" y="90" fill="#fca5a5" font-size="10" text-anchor="end" font-family="JetBrains Mono, monospace">3V3</text>
+
+              <circle cx="122" cy="116" r="5" fill="#94a3b8" />
+              <text x="110" y="120" fill="#cbd5e1" font-size="10" text-anchor="end" font-family="JetBrains Mono, monospace">GND</text>
+
+              <circle cx="122" cy="146" r="5" fill="#10b981" />
+              <text x="110" y="150" fill="#6ee7b7" font-size="10" text-anchor="end" font-family="JetBrains Mono, monospace">GPIO 34</text>
+
+              <!-- Wires -->
+              <path d="M127 86 C175 86, 185 76, 233 76" fill="none" stroke="#ef4444" stroke-width="3" stroke-linecap="round" />
+              <path d="M127 116 C175 116, 185 106, 233 106" fill="none" stroke="#94a3b8" stroke-width="3" stroke-linecap="round" />
+              <path d="M127 146 C175 146, 185 136, 233 136" fill="none" stroke="#10b981" stroke-width="3" stroke-linecap="round" />
+
+              <!-- Sensor Probe -->
+              <rect x="238" y="34" width="106" height="126" rx="10" fill="#0f172a" stroke="#10b981" stroke-width="2" />
+              <text x="291" y="56" fill="#ecfdf5" font-size="11" font-weight="700" text-anchor="middle" font-family="Inter, sans-serif">Soil Sensor</text>
+
+              <circle cx="246" cy="76" r="4.5" fill="#ef4444" />
+              <text x="258" y="80" fill="#fca5a5" font-size="10" font-family="JetBrains Mono, monospace">VCC</text>
+
+              <circle cx="246" cy="106" r="4.5" fill="#94a3b8" />
+              <text x="258" y="110" fill="#cbd5e1" font-size="10" font-family="JetBrains Mono, monospace">GND</text>
+
+              <circle cx="246" cy="136" r="4.5" fill="#10b981" />
+              <text x="258" y="140" fill="#6ee7b7" font-size="10" font-family="JetBrains Mono, monospace">AOUT</text>
+            </svg>
+          </div>
+
+          <ul class="text-xs text-slate-300 space-y-2">
+            <li class="flex items-start gap-2">
+              <span class="w-2 h-2 rounded-full bg-rose-400 mt-1.5 shrink-0"></span>
+              <span><strong>VCC → 3V3:</strong> Power the sensor from 3.3V so the analog output stays within ESP32's safe 3.3V ADC range.</span>
+            </li>
+            <li class="flex items-start gap-2">
+              <span class="w-2 h-2 rounded-full bg-slate-400 mt-1.5 shrink-0"></span>
+              <span><strong>GND → GND:</strong> Common ground between ESP32 and sensor.</span>
+            </li>
+            <li class="flex items-start gap-2">
+              <span class="w-2 h-2 rounded-full bg-emerald-400 mt-1.5 shrink-0"></span>
+              <span><strong>AOUT → GPIO 34:</strong> Input-only ADC1 pin (does not conflict with Wi-Fi).</span>
+            </li>
+          </ul>
+        </div>
+
+        <!-- Arduino Sketch Card -->
+        <div class="lg:col-span-7 rounded-2xl border border-slate-800 bg-slate-900/80 p-5 sm:p-6 flex flex-col space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="text-base font-semibold text-white">ESP32 Arduino Sketch</h2>
+              <p class="text-xs text-slate-400">Upload via Arduino IDE or Arduino Cloud Editor, close Serial Monitor, then click Connect ESP32.</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <button id="copySketchBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+                <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                Copy Sketch
+              </button>
+              <button id="downloadSketchBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 transition">
+                <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                Download .ino
+              </button>
+            </div>
+          </div>
+
+          <pre id="sketchCodeBlock" class="custom-scroll flex-1 overflow-auto rounded-xl bg-[#070b14] border border-slate-800 p-4 font-mono-code text-xs leading-relaxed text-emerald-200"></pre>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    // ==================== ESP32 ARDUINO SKETCH ====================
+    const ESP32_SKETCH = `// SoilSense — ESP32 Soil Moisture Sensor Sketch
+// Wiring: Sensor VCC -> 3V3 | GND -> GND | AOUT -> GPIO 34
+
+const int MOISTURE_PIN = 34;     // ADC1_CH6 (input-only, Wi-Fi safe)
+const int DRY_ADC      = 3200;   // Sensor reading in dry air (0%)
+const int WET_ADC      = 1350;   // Sensor reading in water (100%)
+const int SAMPLES      = 10;     // Averaging samples to smooth noise
+
+void setup() {
+  Serial.begin(115200);
+  analogReadResolution(12);      // 0 - 4095 range
+  analogSetAttenuation(ADC_11db);// Full 0 - 3.3V input range
+  delay(300);
+}
+
+void loop() {
+  long sum = 0;
+  for (int i = 0; i < SAMPLES; i++) {
+    sum += analogRead(MOISTURE_PIN);
+    delay(15);
+  }
+  int raw = sum / SAMPLES;
+
+  int moisture = map(raw, DRY_ADC, WET_ADC, 0, 100);
+  moisture = constrain(moisture, 0, 100);
+
+  // Send JSON payload over USB Serial for SoilSense UI
+  Serial.print("{\\"raw\\":");
+  Serial.print(raw);
+  Serial.print(",\\"moisture\\":");
+  Serial.print(moisture);
+  Serial.println("}");
+
+  delay(850); // ~1 reading per second
+}`;
+
+    // ==================== APPLICATION STATE ====================
+    const STORAGE_KEY = 'soilsense_esp32_settings_v1';
+    const MAX_POINTS = 60;
+    const ARC_LENGTH = 414.69; // 270 deg of r=88 circle (2 * pi * 88 * 0.75)
+
+    const state = {
+      mode: 'disconnected', // 'disconnected' | 'serial' | 'sim'
+      serialPort: null,
+      serialReader: null,
+      serialKeepReading: false,
+      simTimer: null,
+      simTargetMoisture: 54,
+      simAutoDrift: true,
+      simDriftDir: 1,
+
+      dryAdc: 3200,
+      wetAdc: 1350,
+      dryThreshold: 30,
+      wetThreshold: 75,
+
+      soundEnabled: false,
+      alertDismissed: false,
+      lastBeepTime: 0,
+      chartPaused: false,
+
+      currentRaw: null,
+      currentMoisture: null,
+      history: [], // { timeLabel, timestamp, moisture, raw, voltage }
+      minMoisture: null,
+      maxMoisture: null,
+      sumMoisture: 0,
+      sampleCount: 0
+    };
+
+    let moistureChart = null;
+    let audioCtx = null;
+
+    // ==================== PERSISTENCE ====================
+    function loadSettings() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return;
+        const saved = JSON.parse(raw);
+        if (typeof saved.dryAdc === 'number') state.dryAdc = saved.dryAdc;
+        if (typeof saved.wetAdc === 'number') state.wetAdc = saved.wetAdc;
+        if (typeof saved.dryThreshold === 'number') state.dryThreshold = saved.dryThreshold;
+        if (typeof saved.wetThreshold === 'number') state.wetThreshold = saved.wetThreshold;
+      } catch (_) {}
+    }
+
+    function saveSettings() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          dryAdc: state.dryAdc,
+          wetAdc: state.wetAdc,
+          dryThreshold: state.dryThreshold,
+          wetThreshold: state.wetThreshold
+        }));
+      } catch (_) {}
+    }
+
+    // ==================== WEB AUDIO CHIME ====================
+    function playDryAlertBeep() {
+      if (!state.soundEnabled) return;
+      const now = Date.now();
+      if (now - state.lastBeepTime < 6000) return; // throttle beeps to every 6s
+      state.lastBeepTime = now;
+
+      try {
+        if (!audioCtx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return;
+          audioCtx = new AudioCtx();
+        }
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(660, audioCtx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(520, audioCtx.currentTime + 0.18);
+
+        gain.gain.setValueAtTime(0.001, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.12, audioCtx.currentTime + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.22);
+
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + 0.24);
+      } catch (_) {}
+    }
+
+    // ==================== TOAST & BANNER HELPERS ====================
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      const toast = document.createElement('div');
+      const colors = {
+        success: 'border-emerald-500/40 bg-emerald-950/90 text-emerald-100',
+        error: 'border-rose-500/40 bg-rose-950/90 text-rose-100',
+        info: 'border-slate-700 bg-slate-900/95 text-slate-100'
+      };
+      toast.className = `pointer-events-auto rounded-xl border px-4 py-2.5 text-xs font-medium shadow-xl backdrop-blur-md transition-all duration-300 ${colors[type] || colors.info}`;
+      toast.textContent = message;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(8px)';
+        setTimeout(() => toast.remove(), 300);
+      }, 3400);
+    }
+
+    function showInfoBanner(msg) {
+      const banner = document.getElementById('infoBanner');
+      document.getElementById('infoBannerText').textContent = msg;
+      banner.classList.remove('hidden');
+    }
+
+    // ==================== SERIAL LOG ====================
+    function appendSerialLog(line, source = 'RX') {
+      const box = document.getElementById('serialLogBox');
+      const row = document.createElement('div');
+      const ts = new Date().toLocaleTimeString([], { hour12: false });
+      const color = source === 'SYS' ? 'text-amber-300' : source === 'SIM' ? 'text-indigo-300' : 'text-emerald-300';
+      row.innerHTML = `<span class="text-slate-500">[${ts}]</span> <span class="${color} font-semibold">${source}</span> <span class="text-slate-200"></span>`;
+      row.querySelector('span:last-child').textContent = line;
+      box.appendChild(row);
+
+      while (box.children.length > 150) {
+        box.removeChild(box.firstChild);
+      }
+      box.scrollTop = box.scrollHeight;
+    }
+
+    // ==================== SENSOR MATH & PARSING ====================
+    function adcToMoisture(raw) {
+      const span = state.dryAdc - state.wetAdc;
+      if (span === 0) return 0;
+      const pct = ((state.dryAdc - raw) / span) * 100;
+      return Math.max(0, Math.min(100, Math.round(pct)));
+    }
+
+    function moistureToAdc(pct) {
+      const clamped = Math.max(0, Math.min(100, pct));
+      return Math.round(state.dryAdc - (clamped / 100) * (state.dryAdc - state.wetAdc));
+    }
+
+    function parseIncomingLine(line) {
+      const trimmed = line.trim();
+      if (!trimmed) return null;
+
+      // 1) JSON format: {"raw":2150,"moisture":57}
+      if (trimmed.startsWith('{') && trimmed.endsWith('}')) {
+        try {
+          const obj = JSON.parse(trimmed);
+          const rawVal = typeof obj.raw === 'number' ? obj.raw : (typeof obj.adc === 'number' ? obj.adc : null);
+          const pctVal = typeof obj.moisture === 'number' ? obj.moisture : (typeof obj.pct === 'number' ? obj.pct : null);
+          if (rawVal !== null) {
+            return { raw: Math.round(rawVal), moisture: adcToMoisture(rawVal) };
+          }
+          if (pctVal !== null) {
+            const clamped = Math.max(0, Math.min(100, Math.round(pctVal)));
+            return { raw: moistureToAdc(clamped), moisture: clamped };
+          }
+        } catch (_) {}
+      }
+
+      // 2) Key-value format: RAW:2150,PCT:57 or MOISTURE:57
+      const rawMatch = trimmed.match(/(?:raw|adc)\s*[:=]\s*(\d+)/i);
+      const pctMatch = trimmed.match(/(?:moisture|pct|percent)\s*[:=]\s*(\d+(?:\.\d+)?)/i);
+      if (rawMatch) {
+        const rawVal = parseInt(rawMatch[1], 10);
+        return { raw: rawVal, moisture: adcToMoisture(rawVal) };
+      }
+      if (pctMatch) {
+        const clamped = Math.max(0, Math.min(100, Math.round(parseFloat(pctMatch[1]))));
+        return { raw: moistureToAdc(clamped), moisture: clamped };
+      }
+
+      // 3) Plain number: <= 100 with % suffix treated as moisture %, otherwise ADC 0..4095
+      const plainPct = trimmed.match(/^(\d+(?:\.\d+)?)\s*%$/);
+      if (plainPct) {
+        const clamped = Math.max(0, Math.min(100, Math.round(parseFloat(plainPct[1]))));
+        return { raw: moistureToAdc(clamped), moisture: clamped };
+      }
+
+      const plainNum = trimmed.match(/^(\d+)$/);
+      if (plainNum) {
+        const val = parseInt(plainNum[1], 10);
+        if (val <= 4095) {
+          return { raw: val, moisture: adcToMoisture(val) };
+        }
+      }
+
+      return null;
+    }
+
+    function getConditionMeta(pct) {
+      if (pct < Math.max(10, state.dryThreshold - 12)) {
+        return {
+          label: 'Critically Dry',
+          color: '#f43f5e',
+          pillClass: 'bg-rose-500/20 text-rose-300 border-rose-500/40',
+          rec: 'Soil is very dry — water immediately',
+          recClass: 'text-rose-300'
+        };
+      }
+      if (pct < state.dryThreshold) {
+        return {
+          label: 'Dry — Needs Water',
+          color: '#f59e0b',
+          pillClass: 'bg-amber-500/20 text-amber-300 border-amber-500/40',
+          rec: 'Below dry threshold — watering recommended',
+          recClass: 'text-amber-300'
+        };
+      }
+      if (pct <= state.wetThreshold) {
+        return {
+          label: 'Optimal Moisture',
+          color: '#10b981',
+          pillClass: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40',
+          rec: 'Soil moisture is in the healthy range',
+          recClass: 'text-emerald-300'
+        };
+      }
+      return {
+        label: 'Saturated / Wet',
+        color: '#38bdf8',
+        pillClass: 'bg-sky-500/20 text-sky-300 border-sky-500/40',
+        rec: 'Soil is heavily saturated — hold watering',
+        recClass: 'text-sky-300'
+      };
+    }
+
+    // ==================== INGEST READING ====================
+    function recordReading(raw, moisture) {
+      const clampedRaw = Math.max(0, Math.min(4095, Math.round(raw)));
+      const clampedPct = Math.max(0, Math.min(100, Math.round(moisture)));
+      const voltage = (clampedRaw / 4095) * 3.3;
+      const now = new Date();
+      const timeLabel = now.toLocaleTimeString([], { hour12: false });
+
+      state.currentRaw = clampedRaw;
+      state.currentMoisture = clampedPct;
+      state.sampleCount += 1;
+      state.sumMoisture += clampedPct;
+      state.minMoisture = state.minMoisture === null ? clampedPct : Math.min(state.minMoisture, clampedPct);
+      state.maxMoisture = state.maxMoisture === null ? clampedPct : Math.max(state.maxMoisture, clampedPct);
+
+      state.history.push({
+        timeLabel,
+        timestamp: now.toISOString(),
+        moisture: clampedPct,
+        raw: clampedRaw,
+        voltage: Number(voltage.toFixed(2))
+      });
+      if (state.history.length > MAX_POINTS) {
+        state.history.shift();
+      }
+
+      renderTelemetry(clampedRaw, clampedPct, voltage, timeLabel);
+
+      if (!state.chartPaused) {
+        updateChart();
+      }
+
+      // Dry Alert check
+      const alertBanner = document.getElementById('dryAlertBanner');
+      if (clampedPct < state.dryThreshold) {
+        document.getElementById('alertCurrentPct').textContent = clampedPct;
+        document.getElementById('alertThresholdPct').textContent = state.dryThreshold;
+        if (!state.alertDismissed) {
+          alertBanner.classList.remove('hidden');
+        }
+        playDryAlertBeep();
+      } else {
+        state.alertDismissed = false;
+        alertBanner.classList.add('hidden');
+      }
+    }
+
+    // ==================== UI RENDERING ====================
+    function renderConnectionState() {
+      const statusBadge = document.getElementById('statusBadge');
+      const statusDot = document.getElementById('statusDot');
+      const statusText = document.getElementById('statusText');
+      const connectBtn = document.getElementById('connectBtn');
+      const connectBtnText = document.getElementById('connectBtnText');
+      const simBtnText = document.getElementById('simBtnText');
+      const simControlBar = document.getElementById('simControlBar');
+      const disconnectedBox = document.getElementById('disconnectedPromptBox');
+      const connectedZoneBox = document.getElementById('connectedZoneBox');
+
+      if (state.mode === 'serial') {
+        statusBadge.className = 'inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/40';
+        statusDot.className = 'w-2 h-2 rounded-full bg-emerald-400 pulse-dot';
+        statusText.textContent = 'ESP32 Connected (USB)';
+        connectBtn.className = 'inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-rose-500 hover:bg-rose-400 text-white shadow-md shadow-rose-500/20 transition';
+        connectBtnText.textContent = 'Disconnect';
+        simBtnText.textContent = 'Simulate ESP32';
+        simControlBar.classList.add('hidden');
+        disconnectedBox.classList.add('hidden');
+        connectedZoneBox.classList.remove('hidden');
+      } else if (state.mode === 'sim') {
+        statusBadge.className = 'inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold bg-indigo-500/15 text-indigo-300 border border-indigo-500/40';
+        statusDot.className = 'w-2 h-2 rounded-full bg-indigo-400 pulse-dot';
+        statusText.textContent = 'ESP32 Connected (Simulated)';
+        connectBtn.className = 'inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-500 hover:bg-emerald-400 text-slate-950 shadow-md shadow-emerald-500/20 transition';
+        connectBtnText.textContent = 'Connect ESP32';
+        simBtnText.textContent = 'Stop Simulator';
+        simControlBar.classList.remove('hidden');
+        disconnectedBox.classList.add('hidden');
+        connectedZoneBox.classList.remove('hidden');
+      } else {
+        statusBadge.className = 'inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-800/90 text-slate-300 border border-slate-700';
+        statusDot.className = 'w-2 h-2 rounded-full bg-slate-500';
+        statusText.textContent = 'ESP32 Disconnected';
+        connectBtn.className = 'inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-500 hover:bg-emerald-400 text-slate-950 shadow-md shadow-emerald-500/20 transition';
+        connectBtnText.textContent = 'Connect ESP32';
+        simBtnText.textContent = 'Simulate ESP32';
+        simControlBar.classList.add('hidden');
+        disconnectedBox.classList.remove('hidden');
+        connectedZoneBox.classList.add('hidden');
+        document.getElementById('dryAlertBanner').classList.add('hidden');
+
+        // Reset gauge to standby visual
+        const arc = document.getElementById('gaugeProgressArc');
+        arc.style.strokeDashoffset = ARC_LENGTH;
+        arc.style.stroke = '#334155';
+        const bigVal = document.getElementById('moistureBigValue');
+        bigVal.textContent = '--';
+        bigVal.className = 'text-5xl sm:text-6xl font-extrabold tracking-tight text-slate-500 font-mono-code';
+        document.getElementById('moistureUnit').className = 'text-xl font-bold text-slate-500 ml-1';
+        document.getElementById('gaugeSubtext').textContent = 'Connect ESP32 to read live moisture';
+        const pill = document.getElementById('moistureConditionPill');
+        pill.textContent = 'Standby';
+        pill.className = 'px-3 py-1 rounded-full text-xs font-semibold bg-slate-800 text-slate-400 border border-slate-700';
+      }
+    }
+
+    function renderTelemetry(raw, pct, voltage, timeLabel) {
+      const meta = getConditionMeta(pct);
+
+      // Arc Gauge
+      const arc = document.getElementById('gaugeProgressArc');
+      const offset = ARC_LENGTH - (ARC_LENGTH * pct) / 100;
+      arc.style.strokeDashoffset = offset.toFixed(2);
+      arc.style.stroke = meta.color;
+
+      const bigVal = document.getElementById('moistureBigValue');
+      bigVal.textContent = pct;
+      bigVal.className = 'text-5xl sm:text-6xl font-extrabold tracking-tight text-white font-mono-code';
+      document.getElementById('moistureUnit').className = 'text-xl font-bold text-slate-300 ml-1';
+      document.getElementById('gaugeSubtext').textContent = state.mode === 'sim' ? 'Live simulated sensor stream' : 'Live ESP32 USB serial stream';
+
+      const pill = document.getElementById('moistureConditionPill');
+      pill.textContent = meta.label;
+      pill.className = `px-3 py-1 rounded-full text-xs font-semibold border ${meta.pillClass}`;
+
+      const recEl = document.getElementById('recommendationText');
+      recEl.textContent = meta.rec;
+      recEl.className = `font-semibold ${meta.recClass}`;
+
+      document.getElementById('zonePointer').style.left = `${pct}%`;
+
+      // KPI Cards
+      document.getElementById('metricRawAdc').textContent = raw;
+      document.getElementById('metricVoltage').textContent = `${voltage.toFixed(2)} V`;
+      const avg = state.sampleCount > 0 ? Math.round(state.sumMoisture / state.sampleCount) : 0;
+      document.getElementById('metricAvg').textContent = `${avg}%`;
+      document.getElementById('metricMinMax').textContent = `Min ${state.minMoisture}% / Max ${state.maxMoisture}%`;
+      document.getElementById('metricLastTime').textContent = timeLabel;
+      document.getElementById('metricSampleCount').textContent = `${state.sampleCount} ${state.sampleCount === 1 ? 'sample' : 'samples'}`;
+
+      // Calibration live ADC readout
+      document.getElementById('calLiveAdc').textContent = raw;
+    }
+
+    // ==================== CHART.JS ====================
+    function initChart() {
+      const ctx = document.getElementById('moistureChart').getContext('2d');
+      const gradient = ctx.createLinearGradient(0, 0, 0, 260);
+      gradient.addColorStop(0, 'rgba(16, 185, 129, 0.35)');
+      gradient.addColorStop(1, 'rgba(16, 185, 129, 0.0)');
+
+      moistureChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: [],
+          datasets: [
+            {
+              label: 'Soil Moisture (%)',
+              data: [],
+              borderColor: '#10b981',
+              backgroundColor: gradient,
+              borderWidth: 2.5,
+              pointRadius: 2.5,
+              pointHoverRadius: 5,
+              pointBackgroundColor: '#34d399',
+              fill: true,
+              tension: 0.32
+            },
+            {
+              label: 'Dry Alert Threshold',
+              data: [],
+              borderColor: 'rgba(244, 63, 94, 0.65)',
+              borderWidth: 1.5,
+              borderDash: [5, 5],
+              pointRadius: 0,
+              fill: false
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: { duration: 220 },
+          interaction: { mode: 'index', intersect: false },
+          plugins: {
+            legend: {
+              display: true,
+              position: 'top',
+              align: 'end',
+              labels: {
+                color: '#94a3b8',
+                boxWidth: 12,
+                font: { size: 11, family: 'Inter, sans-serif' }
+              }
+            },
+            tooltip: {
+              backgroundColor: '#0f172a',
+              borderColor: '#334155',
+              borderWidth: 1,
+              titleColor: '#f8fafc',
+              bodyColor: '#cbd5e1',
+              padding: 10
+            }
+          },
+          scales: {
+            x: {
+              grid: { color: 'rgba(51, 65, 85, 0.25)' },
+              ticks: { color: '#64748b', maxTicksLimit: 8, font: { size: 10 } }
+            },
+            y: {
+              min: 0,
+              max: 100,
+              grid: { color: 'rgba(51, 65, 85, 0.35)' },
+              ticks: {
+                color: '#94a3b8',
+                stepSize: 20,
+                callback: (v) => v + '%',
+                font: { size: 11 }
+              }
+            }
+          }
+        }
+      });
+    }
+
+    function updateChart() {
+      if (!moistureChart) return;
+      moistureChart.data.labels = state.history.map((h) => h.timeLabel);
+      moistureChart.data.datasets[0].data = state.history.map((h) => h.moisture);
+      moistureChart.data.datasets[1].data = state.history.map(() => state.dryThreshold);
+      moistureChart.update('none');
+    }
+
+    // ==================== WEB SERIAL CONNECTION ====================
+    async function connectESP32Serial() {
+      if (state.mode === 'serial') {
+        await disconnectESP32Serial();
+        return;
+      }
+
+      if (!('serial' in navigator)) {
+        showInfoBanner('Web Serial is supported in desktop Chrome or Edge when opened directly. You can download this page or click "Simulate ESP32" to test live readings right now.');
+        showToast('Web Serial unavailable in this browser/preview. Try Simulator mode!', 'error');
+        return;
+      }
+
+      stopSimulator(true);
+
+      try {
+        const baudRate = parseInt(document.getElementById('baudSelect').value, 10) || 115200;
+        const port = await navigator.serial.requestPort();
+        await port.open({ baudRate });
+
+        state.serialPort = port;
+        state.serialKeepReading = true;
+        state.mode = 'serial';
+        renderConnectionState();
+        appendSerialLog(`Connected to ESP32 at ${baudRate} baud`, 'SYS');
+        showToast('ESP32 connected over USB Serial', 'success');
+
+        readSerialLoop(port);
+      } catch (err) {
+        if (err && err.name === 'NotFoundError') {
+          showToast('No ESP32 port selected', 'info');
+        } else {
+          showInfoBanner('Could not open USB Serial port here. If you are viewing inside an embedded preview, open the HTML file in Chrome or Edge, or use "Simulate ESP32" to preview live readings.');
+          appendSerialLog(`Connection error: ${err.message || err}`, 'SYS');
+          showToast('Could not connect to USB Serial port', 'error');
+        }
+      }
+    }
+
+    async function readSerialLoop(port) {
+      const decoder = new TextDecoderStream();
+      const inputDone = port.readable.pipeTo(decoder.writable);
+      const reader = decoder.readable.getReader();
+      state.serialReader = reader;
+
+      let buffer = '';
+      try {
+        while (state.serialKeepReading) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          if (value) {
+            buffer += value;
+            const lines = buffer.split(/\r?\n/);
+            buffer = lines.pop() || '';
+            for (const line of lines) {
+              const clean = line.trim();
+              if (!clean) continue;
+              appendSerialLog(clean, 'RX');
+              const parsed = parseIncomingLine(clean);
+              if (parsed) {
+                recordReading(parsed.raw, parsed.moisture);
+              }
+            }
+          }
+        }
+      } catch (err) {
+        if (state.serialKeepReading) {
+          appendSerialLog(`Serial read interrupted: ${err.message || err}`, 'SYS');
+        }
+      } finally {
+        try { reader.releaseLock(); } catch (_) {}
+        try { await inputDone.catch(() => {}); } catch (_) {}
+      }
+    }
+
+    async function disconnectESP32Serial() {
+      state.serialKeepReading = false;
+      try {
+        if (state.serialReader) {
+          await state.serialReader.cancel();
+          state.serialReader = null;
+        }
+      } catch (_) {}
+      try {
+        if (state.serialPort) {
+          await state.serialPort.close();
+          state.serialPort = null;
+        }
+      } catch (_) {}
+
+      state.mode = 'disconnected';
+      renderConnectionState();
+      appendSerialLog('ESP32 disconnected', 'SYS');
+      showToast('ESP32 disconnected', 'info');
+    }
+
+    // ==================== SIMULATOR MODE ====================
+    function startSimulator() {
+      if (state.mode === 'serial') {
+        disconnectESP32Serial();
+      }
+      if (state.simTimer) clearInterval(state.simTimer);
+
+      state.mode = 'sim';
+      renderConnectionState();
+      appendSerialLog('Virtual ESP32 connected (GPIO 34 capacitive sensor simulation)', 'SYS');
+      showToast('Virtual ESP32 Simulator started', 'success');
+
+      const emitSimulatedSample = () => {
+        if (state.simAutoDrift) {
+          state.simTargetMoisture += state.simDriftDir * (Math.random() * 1.6);
+          if (state.simTargetMoisture > 86) { state.simTargetMoisture = 86; state.simDriftDir = -1; }
+          if (state.simTargetMoisture < 18) { state.simTargetMoisture = 18; state.simDriftDir = 1; }
+          const rounded = Math.round(state.simTargetMoisture);
+          document.getElementById('simMoistureSlider').value = rounded;
+          document.getElementById('simSliderReadout').textContent = `${rounded}%`;
+        }
+
+        const baseAdc = moistureToAdc(state.simTargetMoisture);
+        const noise = Math.round((Math.random() - 0.5) * 28);
+        const raw = Math.max(0, Math.min(4095, baseAdc + noise));
+        const pct = adcToMoisture(raw);
+        const payload = JSON.stringify({ raw, moisture: pct });
+        appendSerialLog(payload, 'SIM');
+        recordReading(raw, pct);
+      };
+
+      emitSimulatedSample();
+      state.simTimer = setInterval(emitSimulatedSample, 1000);
+    }
+
+    function stopSimulator(silent = false) {
+      if (state.simTimer) {
+        clearInterval(state.simTimer);
+        state.simTimer = null;
+      }
+      if (state.mode === 'sim') {
+        state.mode = 'disconnected';
+        renderConnectionState();
+        if (!silent) {
+          appendSerialLog('Virtual ESP32 disconnected', 'SYS');
+          showToast('Simulator stopped', 'info');
+        }
+      }
+    }
+
+    // ==================== CALIBRATION & CONTROLS ====================
+    function syncCalibrationUI() {
+      document.getElementById('dryAdcInput').value = state.dryAdc;
+      document.getElementById('dryAdcLabel').textContent = state.dryAdc;
+      document.getElementById('wetAdcInput').value = state.wetAdc;
+      document.getElementById('wetAdcLabel').textContent = state.wetAdc;
+      document.getElementById('dryThresholdInput').value = state.dryThreshold;
+      document.getElementById('dryThresholdLabel').textContent = `${state.dryThreshold}%`;
+      document.getElementById('wetThresholdInput').value = state.wetThreshold;
+      document.getElementById('wetThresholdLabel').textContent = `${state.wetThreshold}%`;
+    }
+
+    function copyTextSafe(text, successMsg) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => showToast(successMsg, 'success')).catch(() => fallbackCopy(text, successMsg));
+      } else {
+        fallbackCopy(text, successMsg);
+      }
+    }
+
+    function fallbackCopy(text, successMsg) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast(successMsg, 'success');
+      } catch (_) {
+        showToast('Could not copy automatically', 'error');
+      }
+      ta.remove();
+    }
+
+    function downloadFile(filename, content, mimeType) {
+      const blob = new Blob([content], { type: mimeType });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    // ==================== EVENT WIRING ====================
+    function setupEvents() {
+      // Tabs
+      document.querySelectorAll('.tab-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const target = btn.getAttribute('data-tab');
+          document.querySelectorAll('.tab-btn').forEach((b) => {
+            b.className = 'tab-btn px-4 py-2.5 text-xs sm:text-sm font-medium border-b-2 border-transparent text-slate-400 hover:text-slate-200 whitespace-nowrap transition flex items-center gap-1.5';
+          });
+          btn.className = 'tab-btn px-4 py-2.5 text-xs sm:text-sm font-semibold border-b-2 border-emerald-400 text-emerald-300 whitespace-nowrap transition flex items-center gap-1.5';
+
+          document.querySelectorAll('.tab-panel').forEach((p) => p.classList.add('hidden'));
+          document.getElementById(`tab-${target}`).classList.remove('hidden');
+        });
+      });
+
+      // Connect / Simulator Buttons
+      document.getElementById('connectBtn').addEventListener('click', connectESP32Serial);
+      document.getElementById('heroConnectBtn').addEventListener('click', connectESP32Serial);
+      document.getElementById('simToggleBtn').addEventListener('click', () => {
+        if (state.mode === 'sim') stopSimulator();
+        else startSimulator();
+      });
+      document.getElementById('heroSimBtn').addEventListener('click', startSimulator);
+
+      // Simulator Controls
+      document.getElementById('simMoistureSlider').addEventListener('input', (e) => {
+        state.simAutoDrift = false;
+        document.getElementById('simDriftLabel').textContent = 'Auto-Drift: Off';
+        const val = parseInt(e.target.value, 10);
+        state.simTargetMoisture = val;
+        document.getElementById('simSliderReadout').textContent = `${val}%`;
+      });
+
+      document.querySelectorAll('.sim-preset').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const val = parseInt(btn.getAttribute('data-preset'), 10);
+          state.simAutoDrift = false;
+          document.getElementById('simDriftLabel').textContent = 'Auto-Drift: Off';
+          state.simTargetMoisture = val;
+          document.getElementById('simMoistureSlider').value = val;
+          document.getElementById('simSliderReadout').textContent = `${val}%`;
+        });
+      });
+
+      document.getElementById('simDriftBtn').addEventListener('click', () => {
+        state.simAutoDrift = !state.simAutoDrift;
+        document.getElementById('simDriftLabel').textContent = state.simAutoDrift ? 'Auto-Drift: On' : 'Auto-Drift: Off';
+      });
+
+      // Sound Toggle
+      document.getElementById('soundToggleBtn').addEventListener('click', () => {
+        state.soundEnabled = !state.soundEnabled;
+        const label = document.getElementById('soundLabel');
+        const icon = document.getElementById('soundIcon');
+        label.textContent = state.soundEnabled ? 'Alert On' : 'Alert Off';
+        icon.setAttribute('data-lucide', state.soundEnabled ? 'volume-2' : 'volume-x');
+        icon.className = state.soundEnabled ? 'w-4 h-4 text-emerald-400' : 'w-4 h-4 text-slate-400';
+        lucide.createIcons();
+        showToast(state.soundEnabled ? 'Dry-soil audio chime enabled' : 'Audio chime muted', 'info');
+      });
+
+      // Banners
+      document.getElementById('dismissBannerBtn').addEventListener('click', () => {
+        document.getElementById('infoBanner').classList.add('hidden');
+      });
+      document.getElementById('ackAlertBtn').addEventListener('click', () => {
+        state.alertDismissed = true;
+        document.getElementById('dryAlertBanner').classList.add('hidden');
+      });
+
+      // Chart Controls
+      document.getElementById('pauseChartBtn').addEventListener('click', () => {
+        state.chartPaused = !state.chartPaused;
+        document.getElementById('pauseChartLabel').textContent = state.chartPaused ? 'Resume' : 'Pause';
+        document.getElementById('pauseChartIcon').setAttribute('data-lucide', state.chartPaused ? 'play' : 'pause');
+        lucide.createIcons();
+        if (!state.chartPaused) updateChart();
+      });
+
+      document.getElementById('clearHistoryBtn').addEventListener('click', () => {
+        state.history = [];
+        state.minMoisture = null;
+        state.maxMoisture = null;
+        state.sumMoisture = 0;
+        state.sampleCount = 0;
+        document.getElementById('metricAvg').textContent = '--%';
+        document.getElementById('metricMinMax').textContent = 'Min -- / Max --';
+        document.getElementById('metricSampleCount').textContent = '0 samples';
+        updateChart();
+        showToast('Session history cleared', 'info');
+      });
+
+      document.getElementById('exportCsvBtn').addEventListener('click', () => {
+        if (state.history.length === 0) {
+          showToast('No readings yet to export', 'info');
+          return;
+        }
+        const rows = ['Timestamp,Time,Moisture_Pct,Raw_ADC,Voltage_V'];
+        for (const h of state.history) {
+          rows.push(`${h.timestamp},${h.timeLabel},${h.moisture},${h.raw},${h.voltage}`);
+        }
+        downloadFile('esp32_soil_moisture_log.csv', rows.join('\n'), 'text/csv');
+        showToast(`Exported ${state.history.length} readings to CSV`, 'success');
+      });
+
+      // Calibration Inputs
+      document.getElementById('dryAdcInput').addEventListener('input', (e) => {
+        state.dryAdc = parseInt(e.target.value, 10);
+        document.getElementById('dryAdcLabel').textContent = state.dryAdc;
+        saveSettings();
+      });
+      document.getElementById('wetAdcInput').addEventListener('input', (e) => {
+        state.wetAdc = parseInt(e.target.value, 10);
+        document.getElementById('wetAdcLabel').textContent = state.wetAdc;
+        saveSettings();
+      });
+      document.getElementById('dryThresholdInput').addEventListener('input', (e) => {
+        state.dryThreshold = parseInt(e.target.value, 10);
+        document.getElementById('dryThresholdLabel').textContent = `${state.dryThreshold}%`;
+        saveSettings();
+        updateChart();
+      });
+      document.getElementById('wetThresholdInput').addEventListener('input', (e) => {
+        state.wetThreshold = parseInt(e.target.value, 10);
+        document.getElementById('wetThresholdLabel').textContent = `${state.wetThreshold}%`;
+        saveSettings();
+      });
+
+      document.getElementById('captureDryBtn').addEventListener('click', () => {
+        if (state.currentRaw === null) {
+          showToast('Connect ESP32 or start Simulator first to capture ADC', 'info');
+          return;
+        }
+        state.dryAdc = state.currentRaw;
+        syncCalibrationUI();
+        saveSettings();
+        showToast(`Dry (0%) endpoint set to ADC ${state.dryAdc}`, 'success');
+      });
+
+      document.getElementById('captureWetBtn').addEventListener('click', () => {
+        if (state.currentRaw === null) {
+          showToast('Connect ESP32 or start Simulator first to capture ADC', 'info');
+          return;
+        }
+        state.wetAdc = state.currentRaw;
+        syncCalibrationUI();
+        saveSettings();
+        showToast(`Wet (100%) endpoint set to ADC ${state.wetAdc}`, 'success');
+      });
+
+      document.getElementById('resetCalBtn').addEventListener('click', () => {
+        state.dryAdc = 3200;
+        state.wetAdc = 1350;
+        syncCalibrationUI();
+        saveSettings();
+        showToast('Calibration reset to default ESP32 values', 'info');
+      });
+
+      // Serial Console Controls
+      document.getElementById('clearConsoleBtn').addEventListener('click', () => {
+        document.getElementById('serialLogBox').innerHTML = '<div class="text-slate-500">[System] Console cleared.</div>';
+      });
+
+      document.getElementById('injectForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const input = document.getElementById('injectInput');
+        const val = input.value.trim();
+        if (!val) return;
+        appendSerialLog(val, 'RX');
+        const parsed = parseIncomingLine(val);
+        if (parsed) {
+          if (state.mode === 'disconnected') {
+            document.getElementById('disconnectedPromptBox').classList.add('hidden');
+            document.getElementById('connectedZoneBox').classList.remove('hidden');
+          }
+          recordReading(parsed.raw, parsed.moisture);
+          showToast(`Parsed: ${parsed.moisture}% (ADC ${parsed.raw})`, 'success');
+        } else {
+          showToast('Could not parse that line — check supported formats', 'error');
+        }
+        input.value = '';
+      });
+
+      // Sketch Actions
+      document.getElementById('copySketchBtn').addEventListener('click', () => {
+        copyTextSafe(ESP32_SKETCH, 'ESP32 Arduino sketch copied to clipboard');
+      });
+      document.getElementById('downloadSketchBtn').addEventListener('click', () => {
+        downloadFile('soil_moisture_esp32.ino', ESP32_SKETCH, 'text/plain');
+        showToast('Downloaded soil_moisture_esp32.ino', 'success');
+      });
+    }
+
+    // ==================== INITIALIZE ====================
+    window.addEventListener('DOMContentLoaded', () => {
+      loadSettings();
+      syncCalibrationUI();
+      document.getElementById('sketchCodeBlock').textContent = ESP32_SKETCH;
+      initChart();
+      setupEvents();
+      renderConnectionState();
+      if (window.lucide) {
+        lucide.createIcons();
+      }
+    });
+  </script>
+</body>
+</html>

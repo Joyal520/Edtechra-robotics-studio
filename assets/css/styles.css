@@ -894,3 +894,94 @@ details.sec[open] summary::after { content: "−"; }
   .interactive-env-head { padding: 12px 14px; }
   .embedded-app-iframe { min-height: 580px; }
 }
+
+/* Learning Objectives, Observation Table & Knowledge Check */
+.obj-list {
+  margin: 8px 0 14px;
+  padding-left: 20px;
+  display: grid;
+  gap: 6px;
+}
+.obs-table-wrap {
+  overflow-x: auto;
+  margin-top: 8px;
+}
+.obs-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+.obs-table th, .obs-table td {
+  border: 1px solid var(--border);
+  padding: 8px 10px;
+  text-align: left;
+}
+.obs-table th {
+  background: var(--card);
+  font-weight: 700;
+}
+.obs-input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font: inherit;
+  font-size: 13px;
+  background: var(--bg);
+  color: var(--ink);
+}
+.quiz-list {
+  display: grid;
+  gap: 14px;
+  margin-top: 10px;
+}
+.quiz-item {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 14px;
+  background: var(--card);
+}
+.quiz-q {
+  font-weight: 700;
+  margin-bottom: 10px;
+}
+.quiz-opts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 8px;
+}
+.quiz-opt {
+  text-align: left;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.quiz-opt:hover { border-color: var(--accent, #2563eb); }
+.quiz-opt.correct { background: #dcfce7; border-color: #16a34a; color: #14532d; font-weight: 600; }
+.quiz-opt.wrong { background: #fee2e2; border-color: #dc2626; color: #7f1d1d; }
+.quiz-fb { margin-top: 8px; font-size: 13px; font-weight: 600; }
+.quiz-fb.ok { color: #15803d; }
+.quiz-fb.err { color: #b91c1c; }
+.comp-checklist {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 16px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--card);
+}
+.chk-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 14px;
+  cursor: pointer;
+}
+.reflection-box { margin-top: 6px; resize: vertical; }

@@ -1195,6 +1195,155 @@ void loop() {
       ["Robot keeps moving after I stop tapping", "Send 'S' to stop, or add a timeout that stops the motors if no command arrives for 500 ms."]
     ],
     challenge: "Add speed gears! Make '1' set slow speed (130), '2' medium (190), and '3' turbo (255)."
+  },
+
+  "soilsense-monitor": {
+    id: "soilsense-monitor",
+    name: "SoilSense – Smart Soil Moisture Monitor",
+    cat: "Sensor",
+    diff: "Medium",
+    time: "40 min",
+    img: "proj-soilsense-monitor",
+    diagramSlug: "soilsense-monitor",
+    esp32: true,
+    explain: "Soil moisture monitoring measures how much water is stored in plant soil so roots stay healthy without overwatering or drying out. A capacitive soil moisture sensor detects changes in electrical capacitance around its probe and outputs an analogue voltage that the ESP32 converts into a digital 12-bit ADC value (0–4095) and streams live to the SoilSense dashboard.",
+    objective: "Build a real-time smart soil moisture monitoring station with an ESP32, a capacitive soil moisture sensor on GPIO 34, and the interactive SoilSense live telemetry dashboard.",
+    objectivesList: [
+      "Understand how capacitive soil moisture sensors detect water content without corroding.",
+      "Connect a 3-pin soil moisture sensor safely to the ESP32 3.3V power and ADC pins.",
+      "Read analogue sensor voltages using `analogRead(34)` at 12-bit ADC resolution (0–4095).",
+      "Calibrate dry-air (`DRY_ADC`) and submerged-water (`WET_ADC`) endpoints.",
+      "Convert raw ADC readings into a clear 0–100% moisture percentage with `map()` and `constrain()`.",
+      "Stream JSON telemetry over USB Serial at 115200 baud and monitor real-time charts, alerts, and CSV logs."
+    ],
+    safetyDiagrams: ["safety-battery-safety"],
+    safetyWarning: "Always power the capacitive soil moisture sensor from ESP32 3V3 (never 5V VIN) so AOUT stays within the safe 0–3.3V range of GPIO 34. Keep the electronics on the top edge of the probe dry.",
+    components: [
+      { img: "esp32-devkit-v1", name: "ESP32 DevKit V1", qty: 1, purpose: "Reads analogue voltage on ADC1 GPIO 34 and streams JSON telemetry over USB." },
+      { img: "soil-moisture-sensor", name: "Capacitive Soil Moisture Sensor", qty: 1, purpose: "Measures soil capacitance and outputs an analogue voltage on AOUT." },
+      { img: "breadboard", name: "Breadboard", qty: 1, purpose: "Holds the ESP32 securely for clean, solderless wiring." },
+      { img: "jumper-wires", name: "Jumper Wires", qty: 3, purpose: "Connects VCC, GND, and AOUT between the sensor and ESP32." },
+      { img: "usb-cable", name: "USB Data Cable", qty: 1, purpose: "Powers the ESP32 and carries 115200 baud Web Serial data." },
+      { img: "esp32-devkit-v1", name: "Desktop / Laptop Computer", qty: 1, purpose: "Runs Arduino IDE and the SoilSense Web Serial dashboard (Chrome or Edge)." }
+    ],
+    pins: [
+      ["Sensor VCC", "ESP32 3V3 (Safe 3.3V power)"],
+      ["Sensor GND", "ESP32 GND (Common ground)"],
+      ["Sensor AOUT", "ESP32 GPIO 34 (ADC1_CH6 analogue input)"]
+    ],
+    steps: [
+      ["Mount the ESP32 DevKit V1 on your breadboard.", "Straddle the centre channel so each pin row has open tie points.", "esp32-devkit-v1"],
+      ["Connect Sensor VCC to ESP32 3V3.", "Use a red jumper wire from the sensor `VCC` pin to `3V3` so the analogue signal stays safe at 3.3 V.", "wiring-soilsense-monitor"],
+      ["Connect Sensor GND to ESP32 GND.", "Use a black/grey jumper wire to give the sensor and ESP32 a shared ground reference.", "wiring-soilsense-monitor"],
+      ["Connect Sensor AOUT to ESP32 GPIO 34.", "GPIO 34 is an input-only ADC1 pin, ideal for reading analogue sensors cleanly.", "wiring-soilsense-monitor"]
+    ],
+    code: `// SoilSense — ESP32 Soil Moisture Sensor Sketch
+// Wiring: Sensor VCC -> 3V3 | GND -> GND | AOUT -> GPIO 34
+
+const int MOISTURE_PIN = 34;     // ADC1_CH6 (input-only, Wi-Fi safe)
+const int DRY_ADC      = 3200;   // Sensor reading in dry air (0%)
+const int WET_ADC      = 1350;   // Sensor reading in water (100%)
+const int SAMPLES      = 10;     // Averaging samples to smooth noise
+
+void setup() {
+  Serial.begin(115200);
+  analogReadResolution(12);      // 0 - 4095 range
+  analogSetAttenuation(ADC_11db);// Full 0 - 3.3V input range
+  delay(300);
+}
+
+void loop() {
+  long sum = 0;
+  for (int i = 0; i < SAMPLES; i++) {
+    sum += analogRead(MOISTURE_PIN);
+    delay(15);
+  }
+  int raw = sum / SAMPLES;
+
+  int moisture = map(raw, DRY_ADC, WET_ADC, 0, 100);
+  moisture = constrain(moisture, 0, 100);
+
+  // Send JSON payload over USB Serial for SoilSense UI
+  Serial.print("{\\"raw\\":");
+  Serial.print(raw);
+  Serial.print(",\\"moisture\\":");
+  Serial.print(moisture);
+  Serial.println("}");
+
+  delay(850); // ~1 reading per second
+}`,
+    codeNotes: [
+      "**Pin Configuration:** `MOISTURE_PIN = 34` uses ESP32 ADC1 Channel 6 (input-only and never conflicts with Wi-Fi).",
+      "**Serial Communication:** `Serial.begin(115200)` opens the USB link at 115200 baud so SoilSense can read live JSON lines.",
+      "**Analogue Reading & Averaging:** A 10-sample loop calls `analogRead(MOISTURE_PIN)` and averages the readings to filter electrical noise.",
+      "**ADC Resolution:** `analogReadResolution(12)` + `ADC_11db` maps 0–3.3 V across `0–4095` steps.",
+      "**Sensor Calibration:** `DRY_ADC` (3200 in dry air) and `WET_ADC` (1350 in water) define your sensor's 0% and 100% bounds.",
+      "**Moisture Percentage:** `map(raw, DRY_ADC, WET_ADC, 0, 100)` converts raw ADC into a percentage, and `constrain(..., 0, 100)` keeps it within 0–100%.",
+      "**USB Serial Output:** Prints `{\"raw\":2150,\"moisture\":57}` once per second so the live gauge, chart, and CSV logger update automatically."
+    ],
+    interactiveApp: {
+      src: "apps/soilsense-monitor.html",
+      title: "🌱 Launch SoilSense Live Monitoring Environment",
+      subtitle: "Connect your ESP32 via USB (Chrome/Edge) for real sensor data, or click Simulate ESP32 to test the gauge, chart, calibration, dry-soil alerts, and CSV export.",
+      height: 880
+    },
+    resultImg: "proj-soilsense-monitor",
+    resultText: "Connect your ESP32 (or start the Virtual ESP32 Simulator) inside the SoilSense environment below to watch the live moisture gauge, 60-sample trend chart, raw ADC & voltage cards, and dry-soil alerts update in real time.",
+    experiments: {
+      list: [
+        "Experiment 1 — Test Dry Soil: Hold the probe in dry air or dry potting mix, wait 5 seconds for the average to settle, and record Raw ADC and Moisture %.",
+        "Experiment 2 — Test Moderately Moist Soil: Insert the probe into damp garden soil (to the probe line) and record how Raw ADC drops while Moisture % rises.",
+        "Experiment 3 — Test Wet Soil: Water the soil thoroughly or dip the sensor blade carefully into water (keep top electronics dry) and record the saturated reading.",
+        "Experiment 4 — Compare Readings & Calibrate: Open the Calibration & Alerts tab in SoilSense, compare your three conditions, and tune Dry/Wet endpoints if needed."
+      ],
+      rows: [
+        { key: "dry", label: "Dry", placeholder: "e.g. Dry alert banner triggered; soil feels dusty" },
+        { key: "moderate", label: "Moderate", placeholder: "e.g. Optimal green zone (30%–75%)" },
+        { key: "wet", label: "Wet", placeholder: "e.g. Saturated blue zone (>75%); low ADC value" }
+      ]
+    },
+    quiz: [
+      {
+        q: "Which ESP32 pin reads the soil moisture sensor's analogue output (AOUT)?",
+        options: ["GPIO 34 (ADC1)", "GND", "TX0", "5V VIN"],
+        answer: 0
+      },
+      {
+        q: "Why should the soil moisture sensor VCC be connected to 3V3 instead of 5V?",
+        options: [
+          "To keep AOUT within the ESP32's safe 0–3.3V ADC input range",
+          "Because 3V3 makes the LED blink faster",
+          "Because GPIO 34 only outputs 5V",
+          "To disable USB Serial communication"
+        ],
+        answer: 0
+      },
+      {
+        q: "With 12-bit ADC resolution (`analogReadResolution(12)`), what is the full raw ADC range on the ESP32?",
+        options: ["0 to 255", "0 to 1023", "0 to 4095", "0 to 100"],
+        answer: 2
+      },
+      {
+        q: "With a capacitive soil moisture sensor, what typically happens to the raw ADC value as soil gets wetter?",
+        options: [
+          "Raw ADC decreases (lower number in wet soil, higher in dry air)",
+          "Raw ADC always increases to 4095",
+          "Raw ADC stays fixed at 115200",
+          "Raw ADC becomes negative"
+        ],
+        answer: 0
+      },
+      {
+        q: "What baud rate must match between the ESP32 `Serial.begin(...)` and the SoilSense monitor?",
+        options: ["9600 only", "115200 baud", "3300 baud", "12 baud"],
+        answer: 1
+      }
+    ],
+    trouble: [
+      ["Moisture % is backwards (0% in water, 100% in dry air)", "Open the Calibration & Alerts tab in SoilSense and use 'Set as Dry (0%)' in air and 'Set as Wet (100%)' in water."],
+      ["Connect ESP32 fails or says port is busy", "Close Arduino IDE Serial Monitor before connecting, use desktop Chrome or Edge, or use Simulate ESP32 to test without hardware."]
+    ],
+    challenge: "Calibrate your sensor in SoilSense, export a 30-second CSV log while watering a dry plant pot, and find the exact ADC threshold where your plant needs water!"
   }
 });
 
@@ -1204,7 +1353,7 @@ window.PROJECT_LIST = [
   "one-second-blink", "fast-blink", "sos-signal", "traffic-lights", "police-lights", "dj-lights", "running-lights", "knight-rider", "random-lights",
   "first-buzzer", "electronic-doorbell", "security-alarm", "sos-sound", "mini-piano", "police-siren",
   "virtual-buzzer-wire", "virtual-locker",
-  "light-detector", "automatic-night-light", "temperature-monitor", "soil-moisture-detector", "water-level-monitor",
+  "light-detector", "automatic-night-light", "temperature-monitor", "soilsense-monitor", "soil-moisture-detector", "water-level-monitor",
   "soil-moisture-traffic-lights",
   "automatic-plant-watering", "smart-irrigation", "automatic-fan", "smart-street-light", "water-tank-alarm",
   "mini-robot-car", "obstacle-avoiding-robot", "line-following-robot", "bluetooth-controlled-robot"
