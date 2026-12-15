@@ -1344,6 +1344,128 @@ void loop() {
       ["Connect ESP32 fails or says port is busy", "Close Arduino IDE Serial Monitor before connecting, use desktop Chrome or Edge, or use Simulate ESP32 to test without hardware."]
     ],
     challenge: "Calibrate your sensor in SoilSense, export a 30-second CSV log while watering a dry plant pot, and find the exact ADC threshold where your plant needs water!"
+  },
+
+  "finger-light-controller": {
+    id: "finger-light-controller",
+    name: "Finger Light Controller",
+    cat: "AI & Vision",
+    diff: "Medium",
+    time: "45 min",
+    img: "proj-finger-light-controller",
+    diagramSlug: "finger-light-controller",
+    esp32: true,
+    explain: "Combine AI computer vision with real ESP32 hardware! Your computer's webcam tracks 21 hand landmarks in real time using MediaPipe Hands, counts how many fingers (0 to 5) you hold up, and streams that number over USB Serial at 115200 baud to light up the matching number of physical LEDs on your breadboard.",
+    objective: "Wire 5 LEDs with 220 Ω resistors to ESP32 GPIO 16, 17, 18, 19, and 21, upload the serial receiver sketch, and control real lights with hand gestures using the interactive Finger Light Controller app.",
+    objectivesList: [
+      "Wire 5 independent LEDs safely to an ESP32 using 220 Ω current-limiting resistors and a common GND rail.",
+      "Understand how AI hand-landmark detection counts raised fingers from a live webcam feed.",
+      "Stream real-time commands (`0`–`5`) from the browser to the ESP32 using the Web Serial API at 115200 baud.",
+      "Implement a serial heartbeat timeout so the ESP32 safely switches LEDs off if the app disconnects.",
+      "Test hardware both with manual buttons (0–5) and live webcam hand gestures, including the 5-finger light show."
+    ],
+    safetyDiagrams: ["safety-led-polarity"],
+    safetyWarning: "Every LED MUST have its own 220 Ω series resistor. Long leg (+) goes toward the resistor/GPIO pin; short leg (−) goes to the common GND rail. Close Arduino Serial Monitor before connecting the app.",
+    components: [
+      { img: "esp32-devkit-v1", name: "ESP32 DevKit V1", qty: 1, purpose: "Receives finger counts (0–5) over USB Serial and drives the 5 LEDs." },
+      { img: "led-colours", name: "5 mm LEDs (Any Colour)", qty: 5, purpose: "Physical light bar that lights up 1 to 5 LEDs based on your fingers." },
+      { img: "resistor-colour-bands", name: "220 Ω Resistors", qty: 5, purpose: "Protects each LED and ESP32 GPIO pin from excess current." },
+      { img: "breadboard", name: "Breadboard", qty: 1, purpose: "Holds the ESP32, 5 LEDs, and resistors neatly in a row." },
+      { img: "jumper-wires", name: "Jumper Wires", qty: 7, purpose: "Connects GPIO 16, 17, 18, 19, 21 and common GND." },
+      { img: "usb-cable", name: "USB Data Cable & Webcam Computer", qty: 1, purpose: "Runs AI hand tracking in Chrome/Edge and sends Web Serial data." }
+    ],
+    pins: [
+      ["LED 1 (+ via 220 Ω)", "ESP32 GPIO 16"],
+      ["LED 2 (+ via 220 Ω)", "ESP32 GPIO 17"],
+      ["LED 3 (+ via 220 Ω)", "ESP32 GPIO 18"],
+      ["LED 4 (+ via 220 Ω)", "ESP32 GPIO 19"],
+      ["LED 5 (+ via 220 Ω)", "ESP32 GPIO 21"],
+      ["All 5 LED Cathodes (−)", "ESP32 GND (Common Rail)"]
+    ],
+    steps: [
+      ["Place the 5 LEDs in a neat row on the breadboard.", "Keep every LED's long leg (+) on the left and short leg (−) connected to the blue (−) ground rail.", "breadboard-led-placement"],
+      ["Add a 220 Ω resistor to each LED's long leg (+).", "Never share one resistor across all 5 LEDs — each LED gets its own 220 Ω resistor.", "wiring-finger-light-controller"],
+      ["Connect the 5 resistors to ESP32 GPIO 16, 17, 18, 19, and 21.", "Wire LED 1 → GPIO 16, LED 2 → GPIO 17, LED 3 → GPIO 18, LED 4 → GPIO 19, LED 5 → GPIO 21.", "wiring-finger-light-controller"],
+      ["Connect the breadboard ground rail (−) to ESP32 GND.", "Double-check all 6 wires before plugging in your USB cable.", "wiring-finger-light-controller"]
+    ],
+    code: `// Finger Light Controller — ESP32 5-LED AI Hand Tracking Receiver
+// LEDs (+ via 220 Ohm): GPIO 16, 17, 18, 19, 21 | All LED (−) -> GND
+
+const int LED_PINS[5] = { 16, 17, 18, 19, 21 };
+const unsigned long HEARTBEAT_TIMEOUT_MS = 2500;
+
+int currentCount = 0;
+unsigned long lastHeardMs = 0;
+unsigned long lastAnimMs = 0;
+int animStep = 0;
+
+void showCount(int n) {
+  for (int i = 0; i < 5; i++) {
+    digitalWrite(LED_PINS[i], (i < n) ? HIGH : LOW);
+  }
+}
+
+void setup() {
+  for (int i = 0; i < 5; i++) {
+    pinMode(LED_PINS[i], OUTPUT);
+    digitalWrite(LED_PINS[i], LOW);
+  }
+  Serial.begin(115200);
+  Serial.println("READY:FINGER_LIGHT_CONTROLLER");
+}
+
+void loop() {
+  // Read newline-terminated numbers 0..5 from the browser app
+  while (Serial.available() > 0) {
+    char c = (char)Serial.read();
+    if (c >= '0' && c <= '5') {
+      int nextCount = c - '0';
+      lastHeardMs = millis();
+      if (nextCount != currentCount) {
+        currentCount = nextCount;
+        if (currentCount < 5) showCount(currentCount);
+        Serial.print("LEDs: ");
+        Serial.println(currentCount);
+      }
+    }
+  }
+
+  // Safety auto-off if the app stops sending heartbeat updates
+  if (currentCount > 0 && (millis() - lastHeardMs > HEARTBEAT_TIMEOUT_MS)) {
+    currentCount = 0;
+    showCount(0);
+    Serial.println("TIMEOUT:OFF");
+  }
+
+  // Celebratory light show when all 5 fingers are raised!
+  if (currentCount == 5 && millis() - lastAnimMs >= 140) {
+    lastAnimMs = millis();
+    for (int i = 0; i < 5; i++) {
+      digitalWrite(LED_PINS[i], (i == animStep) ? LOW : HIGH);
+    }
+    animStep = (animStep + 1) % 5;
+  }
+}`,
+    codeNotes: [
+      "**Array of 5 Pins:** `LED_PINS[5] = { 16, 17, 18, 19, 21 }` lets a short `for` loop configure and update all 5 LEDs cleanly.",
+      "**Web Serial Protocol:** The browser app sends `0\\n` through `5\\n` at `115200` baud whenever your finger count changes and resends it every `500 ms`.",
+      "**Heartbeat Safety:** If you close the tab or unplug the app, `HEARTBEAT_TIMEOUT_MS` automatically turns all LEDs off after 2.5 seconds.",
+      "**5-Finger Light Show:** Holding up all 5 fingers triggers a lively chasing LED animation on both the screen and your real breadboard!"
+    ],
+    interactiveApp: {
+      src: "apps/finger-light-controller.html",
+      title: "✋ Launch Finger Light Controller (AI Hand Tracking + ESP32)",
+      subtitle: "Allow webcam access, click Connect ESP32 (Chrome/Edge), and hold up 0–5 fingers — or use the 0–5 test buttons without a camera.",
+      height: 760
+    },
+    resultImg: "proj-finger-light-controller",
+    resultText: "Allow camera access in the app below, click Connect ESP32, and hold your palm up to the camera — 1 to 4 fingers light up 1 to 4 physical LEDs, 5 fingers starts the light show, and a closed fist turns all LEDs off!",
+    trouble: [
+      ["Camera says access denied or blocked", "Click the camera icon in Chrome/Edge's address bar to allow camera access, or click 'Open in Full Tab ↗' to run it at top level."],
+      ["Connect ESP32 cannot open port", "Close Arduino IDE Serial Monitor first, make sure you are using desktop Chrome or Edge, and check that your USB cable supports data."],
+      ["One LED does not light up", "Flip that LED around (long leg + toward the 220 Ω resistor) and verify its jumper wire is in the right GPIO pin (16, 17, 18, 19, or 21)."]
+    ],
+    challenge: "Modify the `currentCount == 5` animation in the Arduino code to create a Knight Rider back-and-forth sweep or a binary counter!"
   }
 });
 
@@ -1355,6 +1477,6 @@ window.PROJECT_LIST = [
   "virtual-buzzer-wire", "virtual-locker",
   "light-detector", "automatic-night-light", "temperature-monitor", "soilsense-monitor", "soil-moisture-detector", "water-level-monitor",
   "soil-moisture-traffic-lights",
-  "automatic-plant-watering", "smart-irrigation", "automatic-fan", "smart-street-light", "water-tank-alarm",
+  "automatic-plant-watering", "smart-irrigation", "automatic-fan", "smart-street-light", "water-tank-alarm", "finger-light-controller",
   "mini-robot-car", "obstacle-avoiding-robot", "line-following-robot", "bluetooth-controlled-robot"
 ].map(id => window.PROJECTS_DATA[id]);

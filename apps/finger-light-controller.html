@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Finger Light Controller</title>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/hands.js" crossorigin="anonymous"></script>
+<style>
+:root{--bg:#12141a;--panel:#1b1e27;--line:#2c313d;--text:#ece9e2;--mute:#8b909c;--amber:#ffb224;--teal:#38d4c8;--bad:#ff6b5e}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 "Segoe UI",system-ui,sans-serif}
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:16px 24px;border-bottom:1px solid var(--line)}
+h1{margin:0;font-size:1.25rem;font-weight:650;letter-spacing:.2px}
+.conn{display:flex;align-items:center;gap:12px}
+.chip{display:flex;align-items:center;gap:8px;color:var(--mute);font-size:.9rem}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--bad)}
+.dot.ok{background:var(--teal);box-shadow:0 0 8px var(--teal)}
+button{font:inherit;cursor:pointer;border:1px solid var(--line);background:var(--panel);color:var(--text);padding:8px 16px;border-radius:8px}
+button:hover{border-color:var(--mute)}
+button:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+button.primary{background:var(--amber);border-color:var(--amber);color:#1b1304;font-weight:650}
+main{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(280px,1fr);gap:20px;padding:20px 24px;max-width:1200px;margin:0 auto}
+@media(max-width:860px){main{grid-template-columns:1fr}}
+.stage{position:relative;aspect-ratio:16/9;background:#000;border-radius:12px;overflow:hidden;border:1px solid var(--line)}
+.mirror{position:absolute;inset:0;transform:scaleX(-1)}
+.mirror video,.mirror canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.msg{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:24px;color:var(--mute)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px}
+.big{font-size:6.5rem;line-height:1;font-weight:700;color:var(--amber);font-variant-numeric:tabular-nums}
+.label{color:var(--mute);font-size:.95rem}
+.leds{display:flex;gap:14px;margin:18px 0 6px}
+.led{flex:1;aspect-ratio:1;max-width:56px;border-radius:50%;background:#2a2d37;border:1px solid var(--line);transition:background .12s,box-shadow .12s}
+.led.on{background:var(--amber);box-shadow:0 0 18px 2px rgba(255,178,36,.7);border-color:var(--amber)}
+.leds.show .led.on{animation:run 1.1s infinite}
+.leds.show .led:nth-child(2){animation-delay:.12s}.leds.show .led:nth-child(3){animation-delay:.24s}
+.leds.show .led:nth-child(4){animation-delay:.36s}.leds.show .led:nth-child(5){animation-delay:.48s}
+@keyframes run{0%,100%{background:var(--amber)}50%{background:var(--teal);box-shadow:0 0 18px 2px rgba(56,212,200,.7);border-color:var(--teal)}}
+.tests{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.tests button{min-width:44px;padding:8px 0;flex:1}
+.stack{display:grid;gap:16px;align-content:start}
+#log{height:110px;overflow:auto;font:.8rem/1.5 Consolas,monospace;color:var(--mute);background:#0e1015;border-radius:8px;padding:8px 10px;margin-top:8px;white-space:pre-wrap}
+.warn{color:var(--bad);font-size:.9rem;margin:8px 0 0}
+@media(prefers-reduced-motion:reduce){.leds.show .led.on{animation:none}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Finger Light Controller</h1>
+  <div class="conn">
+    <span class="chip"><span class="dot" id="dot"></span><span id="status">ESP32 not connected</span></span>
+    <button class="primary" id="connectBtn">Connect ESP32</button>
+  </div>
+</header>
+
+<main>
+  <section>
+    <div class="stage">
+      <div class="mirror"><video id="video" playsinline muted></video><canvas id="overlay"></canvas></div>
+      <div class="msg" id="camMsg">Starting camera. Allow access when your browser asks.</div>
+    </div>
+    <p class="label">Hold one hand up, palm toward the camera. A fist or no hand switches the lights off.</p>
+  </section>
+
+  <aside class="stack">
+    <div class="panel">
+      <div class="label">Fingers shown</div>
+      <div class="big" id="count">0</div>
+      <div class="leds" id="leds"><div class="led"></div><div class="led"></div><div class="led"></div><div class="led"></div><div class="led"></div></div>
+      <div class="label" id="hint">Waiting for a hand</div>
+    </div>
+    <div class="panel">
+      <div class="label">Test the lights without the camera</div>
+      <div class="tests" id="tests"></div>
+      <div id="log" aria-live="polite"></div>
+      <p class="warn" id="warn" hidden>Plugging in the ESP32 needs Chrome or Edge on a computer. This browser does not support USB serial.</p>
+    </div>
+  </aside>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const video = $('video'), canvas = $('overlay'), ctx = canvas.getContext('2d');
+const BAUD = 115200;
+let port = null, writer = null, reader = null, connected = false;
+let shown = 0, lastSent = -1, override = 0;
+const hist = [];
+
+function log(m){ const l = $('log'); l.textContent += m + '\n'; l.scrollTop = l.scrollHeight; }
+function setStatus(){
+  $('dot').classList.toggle('ok', connected);
+  $('status').textContent = connected ? 'ESP32 connected' : 'ESP32 not connected';
+  $('connectBtn').textContent = connected ? 'Disconnect' : 'Connect ESP32';
+  $('connectBtn').classList.toggle('primary', !connected);
+}
+
+/* ---------- ESP32 over USB (Web Serial) ---------- */
+async function openPort(p){
+  await p.open({ baudRate: BAUD });
+  port = p;
+  const enc = new TextEncoderStream();
+  enc.readable.pipeTo(p.writable).catch(() => {});
+  writer = enc.writable.getWriter();
+  connected = true; lastSent = -1; setStatus(); log('Connected');
+  readLoop(p);
+}
+async function readLoop(p){
+  try{
+    reader = p.readable.pipeThrough(new TextDecoderStream()).getReader();
+    let buf = '';
+    for(;;){
+      const { value, done } = await reader.read();
+      if(done) break;
+      buf += value;
+      let i;
+      while((i = buf.indexOf('\n')) >= 0){ const s = buf.slice(0, i).trim(); buf = buf.slice(i + 1); if(s) log('ESP32: ' + s); }
+    }
+  }catch(e){}
+}
+async function closePort(){
+  connected = false; setStatus();
+  try{ await reader?.cancel(); }catch(e){}
+  try{ await writer?.close(); }catch(e){}
+  try{ await port?.close(); }catch(e){}
+  port = writer = reader = null; log('Disconnected');
+}
+function send(n){
+  if(!connected || !writer) return;
+  writer.write(n + '\n').catch(() => {});
+  lastSent = n;
+}
+$('connectBtn').onclick = async () => {
+  if(connected) return closePort();
+  try{ await openPort(await navigator.serial.requestPort()); }
+  catch(e){ if(e.name !== 'NotFoundError') log('Could not open port: ' + e.message); }
+};
+if('serial' in navigator){
+  navigator.serial.addEventListener('disconnect', () => { if(connected) closePort(); });
+  navigator.serial.getPorts().then(async ports => {      // reconnect automatically to a port allowed before
+    if(ports.length){ try{ await openPort(ports[0]); }catch(e){} }
+  });
+}else{ $('warn').hidden = false; $('connectBtn').disabled = true; }
+
+/* Resend the current number twice a second: the ESP32 restarts when the cable
+   is plugged in, and it switches off if it stops hearing from the app. */
+setInterval(() => { if(connected) send(override > Date.now() ? shown : shown); }, 500);
+
+/* ---------- Test buttons ---------- */
+for(let i = 0; i <= 5; i++){
+  const b = document.createElement('button'); b.textContent = i;
+  b.onclick = () => { override = Date.now() + 4000; setShown(i); };
+  $('tests').appendChild(b);
+}
+
+/* ---------- Finger counting ---------- */
+function countFingers(l){
+  const W = video.videoWidth || 1, H = video.videoHeight || 1;
+  const d = (a, b) => Math.hypot((l[a].x - l[b].x) * W, (l[a].y - l[b].y) * H);
+  let n = 0;
+  [[8,6],[12,10],[16,14],[20,18]].forEach(([tip, pip]) => { if(d(tip, 0) > d(pip, 0) * 1.08) n++; });
+  if(d(4, 17) > d(3, 17) * 1.08 && d(4, 5) > d(3, 5) * 0.9) n++;   // thumb: works for left or right hand
+  return n;
+}
+const LINKS = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
+
+function setShown(n){
+  shown = n;
+  $('count').textContent = n;
+  [...$('leds').children].forEach((el, i) => el.classList.toggle('on', i < n));
+  $('leds').classList.toggle('show', n === 5);
+  if(n !== lastSent) send(n);
+}
+
+function onResults(r){
+  if(canvas.width !== video.videoWidth){ canvas.width = video.videoWidth; canvas.height = video.videoHeight; }
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  const l = r.multiHandLandmarks && r.multiHandLandmarks[0];
+  let n = 0;
+  if(l){
+    n = countFingers(l);
+    const W = canvas.width, H = canvas.height;
+    ctx.lineWidth = 4; ctx.strokeStyle = '#38d4c8';
+    LINKS.forEach(([a, b]) => { ctx.beginPath(); ctx.moveTo(l[a].x * W, l[a].y * H); ctx.lineTo(l[b].x * W, l[b].y * H); ctx.stroke(); });
+    ctx.fillStyle = '#ffb224';
+    l.forEach(p => { ctx.beginPath(); ctx.arc(p.x * W, p.y * H, 5, 0, 7); ctx.fill(); });
+    $('hint').textContent = 'Hand found';
+  }else $('hint').textContent = 'Waiting for a hand';
+  hist.push(n); if(hist.length > 6) hist.shift();
+  if(Date.now() < override) return;                       // a test button is in control
+  if(hist.length >= 5 && hist.slice(-5).every(v => v === hist[hist.length - 1]) && hist[hist.length - 1] !== shown) setShown(hist[hist.length - 1]);
+}
+
+async function startCamera(){
+  try{
+    const hands = new Hands({ locateFile: f => 'https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/' + f });
+    hands.setOptions({ maxNumHands: 1, modelComplexity: 1, minDetectionConfidence: 0.6, minTrackingConfidence: 0.5 });
+    hands.onResults(onResults);
+    video.srcObject = await navigator.mediaDevices.getUserMedia({ video: { width: 960, height: 540, facingMode: 'user' }, audio: false });
+    await video.play();
+    $('camMsg').hidden = true;
+    (async function tick(){
+      if(video.readyState >= 2) { try{ await hands.send({ image: video }); }catch(e){} }
+      requestAnimationFrame(tick);
+    })();
+  }catch(e){
+    $('camMsg').textContent = 'Camera could not start: ' + e.message + '. Allow camera access and reload the page.';
+  }
+}
+setStatus(); setShown(0); startCamera();
+</script>
+</body>
+</html>

@@ -361,6 +361,20 @@ window.DIAGRAM_ASSETS = {
     "pins": "VCC: 3V3; GND: GND; AOUT: GPIO 34",
     "kind": "wiring"
   },
+  "proj-finger-light-controller": {
+    "path": "assets/diagrams/projects/finger-light-controller.jpg",
+    "alt": "Finger Light Controller — ESP32 + AI Hand Tracking controlling 5 LEDs with webcam finger counting.",
+    "title": "Finger Light Controller",
+    "pins": "LED 1: GPIO 16; LED 2: GPIO 17; LED 3: GPIO 18; LED 4: GPIO 19; LED 5: GPIO 21; GND",
+    "kind": "reference"
+  },
+  "wiring-finger-light-controller": {
+    "path": "assets/diagrams/wiring/finger-light-controller__wiring.svg",
+    "alt": "Finger Light Controller Wiring Diagram: 5 LEDs with 220 Ohm resistors on ESP32 GPIO 16, 17, 18, 19, 21 and common GND",
+    "title": "Finger Light Controller — 5-LED ESP32 Wiring",
+    "pins": "LED 1: GPIO 16; LED 2: GPIO 17; LED 3: GPIO 18; LED 4: GPIO 19; LED 5: GPIO 21 (220 Ω each); GND",
+    "kind": "wiring"
+  },
   "wiring-virtual-buzzer-wire": {
     "path": "assets/diagrams/wiring/virtual-buzzer-wire__wiring.svg",
     "alt": "Virtual Buzzer Wire Game Wiring Diagram: ESP32 GPIO 25 to Buzzer (+), GND to Buzzer (-)",
@@ -788,6 +802,12 @@ window.CIRCUIT_BY_SLUG = {
     "pins": "Sensor VCC: 3V3, GND: GND, AOUT: GPIO 34",
     "notes": "OK: 3.3V safe ADC1 input on GPIO 34 at 115200 baud",
     "schematic": "schematic-soil-moisture-detector"
+  },
+  "finger-light-controller": {
+    "wiring": "wiring-finger-light-controller",
+    "pins": "LED 1: GPIO 16, LED 2: GPIO 17, LED 3: GPIO 18, LED 4: GPIO 19, LED 5: GPIO 21 (220 Ω each); GND",
+    "notes": "OK: 220 Ω series resistor per LED; cathodes to common GND; 115200 baud USB Serial",
+    "schematic": "schematic-dj-lights"
   },
   "esp32-interactive-mini-piano": {
     "wiring": "wiring-esp32-interactive-mini-piano",

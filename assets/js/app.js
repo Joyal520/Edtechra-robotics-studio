@@ -835,7 +835,7 @@
                 <a class="btn primary" href="${esc(appSrc)}" target="_blank" rel="noopener noreferrer">Open in Full Tab ↗</a>
               </div>
               <div class="embedded-app-wrap">
-                <iframe class="embedded-app-iframe" src="${esc(appSrc)}" allow="serial" title="${esc(proj.interactiveApp.title)}" style="height:${frameH}px"></iframe>
+                <iframe class="embedded-app-iframe" src="${esc(appSrc)}" allow="serial; camera" title="${esc(proj.interactiveApp.title)}" style="height:${frameH}px"></iframe>
               </div>
             </div>
           `;
