@@ -375,6 +375,20 @@ window.DIAGRAM_ASSETS = {
     "pins": "LED 1: GPIO 16; LED 2: GPIO 17; LED 3: GPIO 18; LED 4: GPIO 19; LED 5: GPIO 21 (220 Ω each); GND",
     "kind": "wiring"
   },
+  "proj-water-tank-buzzer-alert": {
+    "path": "assets/diagrams/projects/water-tank-buzzer-alert.jpg",
+    "alt": "Smart Water Tank Buzzer Alert — ESP32 with analogue water level sensor in a container and active buzzer on breadboard.",
+    "title": "Smart Water Tank Buzzer Alert",
+    "pins": "Water Sensor Signal: GPIO 34; Active Buzzer IN: GPIO 25; Common 3V3 & GND",
+    "kind": "reference"
+  },
+  "wiring-water-tank-buzzer-alert": {
+    "path": "assets/diagrams/wiring/water-tank-buzzer-alert__wiring.svg",
+    "alt": "Smart Water Tank Buzzer Alert Wiring Diagram: Water Sensor on GPIO 34, Active Buzzer Module on GPIO 25, 3V3 and GND",
+    "title": "Smart Water Tank Buzzer Alert — ESP32 Wiring",
+    "pins": "Sensor VCC: 3V3, GND: GND, Signal: GPIO 34; Buzzer VCC: 3V3, GND: GND, IN: GPIO 25",
+    "kind": "wiring"
+  },
   "wiring-virtual-buzzer-wire": {
     "path": "assets/diagrams/wiring/virtual-buzzer-wire__wiring.svg",
     "alt": "Virtual Buzzer Wire Game Wiring Diagram: ESP32 GPIO 25 to Buzzer (+), GND to Buzzer (-)",
@@ -808,6 +822,12 @@ window.CIRCUIT_BY_SLUG = {
     "pins": "LED 1: GPIO 16, LED 2: GPIO 17, LED 3: GPIO 18, LED 4: GPIO 19, LED 5: GPIO 21 (220 Ω each); GND",
     "notes": "OK: 220 Ω series resistor per LED; cathodes to common GND; 115200 baud USB Serial",
     "schematic": "schematic-dj-lights"
+  },
+  "water-tank-buzzer-alert": {
+    "wiring": "wiring-water-tank-buzzer-alert",
+    "pins": "Water Sensor: VCC 3.3V, GND GND, Signal GPIO 34; Active Buzzer Module: VCC 3.3V, GND GND, IN GPIO 25",
+    "notes": "Use a 3.3V Active Buzzer Module on GPIO 25; bare buzzers may require a transistor driver.",
+    "schematic": "schematic-water-tank-alarm"
   },
   "esp32-interactive-mini-piano": {
     "wiring": "wiring-esp32-interactive-mini-piano",

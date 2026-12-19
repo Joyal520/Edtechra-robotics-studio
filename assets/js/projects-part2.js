@@ -1466,6 +1466,157 @@ void loop() {
       ["One LED does not light up", "Flip that LED around (long leg + toward the 220 Ω resistor) and verify its jumper wire is in the right GPIO pin (16, 17, 18, 19, or 21)."]
     ],
     challenge: "Modify the `currentCount == 5` animation in the Arduino code to create a Knight Rider back-and-forth sweep or a binary counter!"
+  },
+
+  "water-tank-buzzer-alert": {
+    id: "water-tank-buzzer-alert",
+    name: "Smart Water Tank Buzzer Alert",
+    cat: "Automation",
+    diff: "Beginner",
+    time: "45-60 min",
+    img: "proj-water-tank-buzzer-alert",
+    diagramSlug: "water-tank-buzzer-alert",
+    esp32: true,
+    explain: "Running out of water unexpectedly can damage pumps or interrupt daily chores. In this project, an analogue water level sensor continuously checks whether water is present inside a tank: when water is present the buzzer stays OFF, when the tank runs dry the buzzer turns ON to alert you, and as soon as water returns the buzzer automatically turns OFF.",
+    objective: "Build an automatic water-absence warning system using an ESP32, an analogue water level sensor on GPIO 34, an active buzzer module on GPIO 25, and calibrated `if / else` logic.",
+    objectivesList: [
+      "Understand how an analogue water level sensor detects water presence.",
+      "Read and interpret 12-bit ESP32 ADC values (`0–4095`) on `GPIO 34`.",
+      "Calibrate sensor thresholds instead of assuming every sensor outputs the same numbers.",
+      "Connect an active buzzer module safely to `GPIO 25` with a shared `GND` rail.",
+      "Use `if / else` conditional statements to automate a real-world warning alarm."
+    ],
+    safetyDiagrams: ["safety-battery-safety"],
+    safetyWarning: "Power the water sensor from 3.3V (`3V3`) only and keep the ESP32 and breadboard dry. Use an Active Buzzer Module that supports 3.3V on `GPIO 25` — bare buzzers without a driver board may require a transistor driver.",
+    components: [
+      { img: "esp32-devkit-v1", name: "ESP32 DevKit V1", qty: 1, purpose: "Reads the analogue water sensor on GPIO 34 and controls the buzzer on GPIO 25." },
+      { img: "water-level-sensor", name: "Water Level Sensor (Analogue)", qty: 1, purpose: "Detects water contact and outputs an analogue voltage on its Signal pin." },
+      { img: "active-buzzer", name: "Active Buzzer Module", qty: 1, purpose: "Sounds an audible alert when the tank is empty (bare buzzers may need a transistor driver)." },
+      { img: "breadboard", name: "Breadboard", qty: 1, purpose: "Holds the ESP32 and provides clean power/ground distribution." },
+      { img: "jumper-wires", name: "Jumper Wires", qty: 6, purpose: "Connects VCC, GND, Signal (GPIO 34), and Buzzer IN (GPIO 25)." },
+      { img: "water-tank-level-monitor", name: "Water Container", qty: 1, purpose: "Holds water for Experiment A (wet) and Experiment B (dry) testing." }
+    ],
+    pins: [
+      ["Water Level Sensor VCC", "ESP32 3.3V (3V3)"],
+      ["Water Level Sensor GND", "ESP32 GND"],
+      ["Water Level Sensor Signal (S)", "ESP32 GPIO 34 (ADC1)"],
+      ["Active Buzzer Module VCC", "ESP32 3.3V (if supported by module)"],
+      ["Active Buzzer Module GND", "ESP32 GND (Common Ground)"],
+      ["Active Buzzer Module IN", "ESP32 GPIO 25"]
+    ],
+    steps: [
+      ["Connect the Water Level Sensor to the ESP32.", "Wire `VCC` → `3V3`, `GND` → `GND`, and `Signal (S)` → `GPIO 34`.", "wiring-water-tank-buzzer-alert"],
+      ["Connect the Active Buzzer Module.", "Wire `VCC` → `3V3` (check your module supports 3.3V), `GND` → `GND`, and `IN` → `GPIO 25`. Bare buzzers without a driver board may require a transistor driver.", "wiring-water-tank-buzzer-alert"],
+      ["Verify the Common Ground (GND) connection.", "Make sure the ESP32, water sensor, and buzzer module all share the exact same `GND` rail on the breadboard.", "wiring-water-tank-buzzer-alert"]
+    ],
+    code: `// Smart Water Tank Buzzer Alert — ESP32 (GPIO 34 & GPIO 25)
+// Water Sensor: VCC -> 3.3V | GND -> GND | Signal -> GPIO 34
+// Active Buzzer Module: VCC -> 3.3V | GND -> GND | IN -> GPIO 25
+
+const int WATER_SENSOR_PIN = 34;   // Analogue input (ADC1)
+const int BUZZER_PIN       = 25;   // Digital output to Active Buzzer IN
+
+// CALIBRATION: Test your sensor in Serial Monitor (115200 baud)
+// 1. Record value in dry air (e.g. ~0-300) and in water (e.g. ~1500-2800).
+// 2. Set WATER_THRESHOLD midway between your dry and wet readings.
+// 3. Set HIGHER_MEANS_WET to false if your module outputs a LOWER value in water.
+const int  WATER_THRESHOLD  = 800;
+const bool HIGHER_MEANS_WET = true;
+
+// Set BUZZER_ACTIVE_HIGH to false if your buzzer module is active-LOW
+const bool BUZZER_ACTIVE_HIGH = true;
+
+void setBuzzer(bool turnOn) {
+  if (turnOn) digitalWrite(BUZZER_PIN, BUZZER_ACTIVE_HIGH ? HIGH : LOW);
+  else        digitalWrite(BUZZER_PIN, BUZZER_ACTIVE_HIGH ? LOW  : HIGH);
+}
+
+void setup() {
+  Serial.begin(115200);
+  pinMode(BUZZER_PIN, OUTPUT);
+  setBuzzer(false);                // Start with buzzer OFF
+  analogReadResolution(12);        // 0 - 4095 ADC range
+  delay(300);
+  Serial.println("Smart Water Tank Buzzer Alert Ready");
+}
+
+void loop() {
+  int sensorValue = analogRead(WATER_SENSOR_PIN);
+
+  bool waterPresent = HIGHER_MEANS_WET
+    ? (sensorValue >= WATER_THRESHOLD)
+    : (sensorValue <= WATER_THRESHOLD);
+
+  Serial.print("Raw ADC: ");
+  Serial.print(sensorValue);
+
+  if (waterPresent) {
+    setBuzzer(false);              // Water detected -> Buzzer OFF
+    Serial.println(" | Status: WATER PRESENT -> Buzzer OFF");
+  } else {
+    setBuzzer(true);               // Tank empty -> Buzzer ON
+    Serial.println(" | Status: NO WATER -> Buzzer ON");
+  }
+
+  delay(400);
+}`,
+    codeNotes: [
+      "**Calibration Exercise (Important):** Not all water sensors produce the same raw ADC numbers or direction! Before relying on the alarm, open Serial Monitor at `115200` baud, read `Raw ADC` in dry air and in water, and set `WATER_THRESHOLD` halfway between them (and flip `HIGHER_MEANS_WET` if your sensor drops in water).",
+      "**IF / ELSE Automation:** When `waterPresent` is `true`, `setBuzzer(false)` keeps the buzzer OFF. As soon as water disappears, `else` calls `setBuzzer(true)` to sound the alert; when water returns, it silences automatically.",
+      "**Active-LOW Modules:** Some 3-pin buzzer modules turn ON on `LOW` instead of `HIGH`. If your buzzer behaves backwards, change `BUZZER_ACTIVE_HIGH` to `false`."
+    ],
+    resultImg: "proj-water-tank-buzzer-alert",
+    resultText: "Submerge the sensor blade in your water container: Serial Monitor shows WATER PRESENT and the buzzer stays OFF. Lift the sensor out of the water: the buzzer turns ON immediately, then turns OFF again as soon as you dip it back in!",
+    experiments: {
+      list: [
+        "Calibration Step: Open Arduino Serial Monitor at 115200 baud and record the Raw ADC value in dry air vs. dipped in water, then update `WATER_THRESHOLD` if needed.",
+        "Experiment A — Sensor in Water: Place the water sensor blade into the water container. Expected result: Buzzer OFF.",
+        "Experiment B — Sensor Removed from Water: Lift the sensor out of the water and shake off droplets. Expected result: Buzzer ON (and automatically OFF again when returned to water)."
+      ],
+      rows: [
+        { key: "expA", label: "Experiment A (In Water)", placeholder: "Expected: Buzzer OFF · Status: WATER PRESENT" },
+        { key: "expB", label: "Experiment B (Dry / Out of Water)", placeholder: "Expected: Buzzer ON · Status: NO WATER" }
+      ]
+    },
+    quiz: [
+      {
+        q: "Which ESP32 pin reads the analogue water level sensor signal?",
+        options: ["GPIO 34", "GPIO 25", "5V VIN", "TX0"],
+        answer: 0
+      },
+      {
+        q: "Which ESP32 pin controls the Active Buzzer Module IN pin?",
+        options: ["GPIO 34", "GPIO 25", "3V3", "GND"],
+        answer: 1
+      },
+      {
+        q: "Why should you calibrate `WATER_THRESHOLD` using Serial Monitor?",
+        options: [
+          "Different water sensors and water mineral levels produce different analogue readings",
+          "Because ESP32 cannot read numbers without Wi-Fi",
+          "To make the buzzer louder",
+          "To change the baud rate from 115200 to 12"
+        ],
+        answer: 0
+      },
+      {
+        q: "What happens in the `if / else` block when water returns to the tank?",
+        options: [
+          "`waterPresent` becomes true and the buzzer turns OFF automatically",
+          "The ESP32 must be manually reset",
+          "The buzzer stays ON permanently",
+          "GPIO 34 switches to output mode"
+        ],
+        answer: 0
+      }
+    ],
+    trouble: [
+      ["Buzzer continuously ON (even in water)", "Check Serial Monitor at 115200 baud: your `WATER_THRESHOLD` may be too high, `HIGHER_MEANS_WET` may need to be `false`, or your buzzer module is active-LOW (`BUZZER_ACTIVE_HIGH = false`)."],
+      ["Buzzer not producing sound", "Verify `IN` is on `GPIO 25`, `VCC` is on `3V3`, and `GND` is shared. If you are using a bare buzzer (no driver board), it may require a transistor driver."],
+      ["Incorrect sensor readings (always 0 or 4095)", "Confirm the water sensor `Signal` wire is on `GPIO 34` (not `GPIO 25`), `VCC` is on `3V3`, and `GND` is firmly connected."],
+      ["Incorrect GPIO connections or power supply problems", "Double-check that the sensor and buzzer share a common `GND` with the ESP32 and use a reliable USB data cable."]
+    ],
+    challenge: "Upgrade your system by adding a Green LED (with a 220 Ω resistor) that turns ON when water is available, and a Red LED (with a 220 Ω resistor) that turns ON alongside the buzzer when the tank is empty!"
   }
 });
 
@@ -1477,6 +1628,6 @@ window.PROJECT_LIST = [
   "virtual-buzzer-wire", "virtual-locker",
   "light-detector", "automatic-night-light", "temperature-monitor", "soilsense-monitor", "soil-moisture-detector", "water-level-monitor",
   "soil-moisture-traffic-lights",
-  "automatic-plant-watering", "smart-irrigation", "automatic-fan", "smart-street-light", "water-tank-alarm", "finger-light-controller",
+  "automatic-plant-watering", "smart-irrigation", "automatic-fan", "smart-street-light", "water-tank-alarm", "water-tank-buzzer-alert", "finger-light-controller",
   "mini-robot-car", "obstacle-avoiding-robot", "line-following-robot", "bluetooth-controlled-robot"
 ].map(id => window.PROJECTS_DATA[id]);
