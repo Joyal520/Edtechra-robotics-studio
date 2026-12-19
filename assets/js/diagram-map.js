@@ -389,6 +389,27 @@ window.DIAGRAM_ASSETS = {
     "pins": "Sensor VCC: 3V3, GND: GND, Signal: GPIO 34; Buzzer VCC: 3V3, GND: GND, IN: GPIO 25",
     "kind": "wiring"
   },
+  "proj-automatic-water-tank-filling": {
+    "path": "assets/diagrams/projects/automatic-water-tank-filling.jpg",
+    "alt": "Automatic Water Tank Filling System — ESP32, water sensor in receiving tank, relay module, external battery supply, and DC pump in source tank.",
+    "title": "Automatic Water Tank Filling System",
+    "pins": "Sensor Signal: GPIO 34; Relay IN: GPIO 26; External Pump Supply -> COM / NO -> Pump",
+    "kind": "reference"
+  },
+  "wiring-automatic-water-tank-filling": {
+    "path": "assets/diagrams/wiring/automatic-water-tank-filling__wiring.svg",
+    "alt": "Automatic Water Tank Filling System Wiring Diagram: Sensor on GPIO 34, Relay IN on GPIO 26, Pump via COM and NO",
+    "title": "Automatic Water Tank Filling System — Complete Wiring",
+    "pins": "Sensor: VCC 3V3, GND GND, Signal GPIO 34; Relay: IN GPIO 26; Pump: Supply+ -> COM, NO -> Pump+",
+    "kind": "wiring"
+  },
+  "relay-com-no-nc": {
+    "path": "assets/diagrams/wiring/automatic-water-tank-filling__relay.svg",
+    "alt": "Understanding the Relay: COM, NO, and NC terminals in OFF and ON states",
+    "title": "Understanding the Relay — COM, NO & NC",
+    "pins": "COM (Common), NO (Normally Open), NC (Normally Closed)",
+    "kind": "schematic"
+  },
   "wiring-virtual-buzzer-wire": {
     "path": "assets/diagrams/wiring/virtual-buzzer-wire__wiring.svg",
     "alt": "Virtual Buzzer Wire Game Wiring Diagram: ESP32 GPIO 25 to Buzzer (+), GND to Buzzer (-)",
@@ -828,6 +849,12 @@ window.CIRCUIT_BY_SLUG = {
     "pins": "Water Sensor: VCC 3.3V, GND GND, Signal GPIO 34; Active Buzzer Module: VCC 3.3V, GND GND, IN GPIO 25",
     "notes": "Use a 3.3V Active Buzzer Module on GPIO 25; bare buzzers may require a transistor driver.",
     "schematic": "schematic-water-tank-alarm"
+  },
+  "automatic-water-tank-filling": {
+    "wiring": "wiring-automatic-water-tank-filling",
+    "pins": "Water Sensor: VCC 3.3V, GND GND, Signal GPIO 34; Relay IN: GPIO 26 (check 3.3V/5V module rating); Pump: External Supply+ -> COM, NO -> Pump+",
+    "notes": "Use COM & NO with separate pump power supply + 1N4007 flyback diode; never power pump from ESP32 GPIO.",
+    "schematic": "relay-com-no-nc"
   },
   "esp32-interactive-mini-piano": {
     "wiring": "wiring-esp32-interactive-mini-piano",

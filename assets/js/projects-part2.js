@@ -1617,6 +1617,189 @@ void loop() {
       ["Incorrect GPIO connections or power supply problems", "Double-check that the sensor and buzzer share a common `GND` with the ESP32 and use a reliable USB data cable."]
     ],
     challenge: "Upgrade your system by adding a Green LED (with a 220 Ω resistor) that turns ON when water is available, and a Red LED (with a 220 Ω resistor) that turns ON alongside the buzzer when the tank is empty!"
+  },
+
+  "automatic-water-tank-filling": {
+    id: "automatic-water-tank-filling",
+    name: "Automatic Water Tank Filling System",
+    cat: "Automation",
+    diff: "Beginner",
+    time: "60-90 min",
+    img: "proj-automatic-water-tank-filling",
+    diagramSlug: "automatic-water-tank-filling",
+    esp32: true,
+    explain: "Automatic water tank filling systems keep rooftop and garden tanks topped up without overflowing or manual switching. Using two containers — Container A (water source) and Container B (receiving tank with a water-level sensor mounted at the target maximum height) — the ESP32 switches a relay ON to pump water whenever the sensor is dry, and switches the relay OFF the moment water reaches the sensor.",
+    objective: "Build a closed-loop automatic water transfer system with an ESP32, analogue water-level sensor (GPIO 34), single-channel relay module (GPIO 26), and a DC water pump powered from an external supply via COM and NO.",
+    objectivesList: [
+      "Understand how Container A (source), Container B (receiving tank), sensor, relay, and DC pump work together.",
+      "Learn how relay COM, NO (Normally Open), and NC (Normally Closed) terminals safely isolate external pump power.",
+      "Calibrate dry (~0) vs. wet (~1900) sensor readings with an initial threshold of 1000 and support both sensor directions.",
+      "Write ESP32 code with configurable active-HIGH / active-LOW relay logic, safe startup OFF state, and a maximum pump-run timeout.",
+      "Apply motor suppression (1N4007 flyback diode), dry-run protection, and splash-switching awareness."
+    ],
+    safetyDiagrams: ["safety-relay-low-voltage-load", "safety-battery-safety"],
+    safetyWarning: "CRITICAL SAFETY: NEVER power the DC pump directly from an ESP32 GPIO pin, and NEVER connect mains AC power. Check your relay module's rated coil voltage (3.3V vs 5V) and 3.3V input compatibility. Add a 1N4007 flyback diode across the pump terminals for motor suppression, keep all electronics dry, and never run the pump dry without water in Container A.",
+    components: [
+      { img: "esp32-devkit-v1", name: "ESP32 DevKit V1", qty: 1, purpose: "Reads the water-level sensor on GPIO 34 and controls the relay on GPIO 26." },
+      { img: "water-level-sensor", name: "Analogue Water-Level Sensor", qty: 1, purpose: "Mounted inside Container B at the target max level to detect dry vs. full." },
+      { img: "relay-module", name: "Single-Channel Relay Module", qty: 1, purpose: "Electrically isolates and switches the external DC pump circuit via COM and NO." },
+      { img: "water-pump", name: "DC Water Pump", qty: 1, purpose: "Transfers water from Container A (source) into Container B (receiving tank)." },
+      { img: "water-tank-level-monitor", name: "Two Water Containers (A & B)", qty: 2, purpose: "Container A holds source water; Container B is the receiving tank." },
+      { img: "automatic-plant-watering", name: "Water Pipe / Silicone Tube", qty: 1, purpose: "Carries pumped water safely from Container A to Container B." },
+      { img: "battery-holder-aa", name: "External Pump Power Supply", qty: 1, purpose: "Dedicated battery pack or DC supply matching the pump's rated voltage." },
+      { img: "breadboard", name: "Breadboard", qty: 1, purpose: "Holds the ESP32 and organizes sensor/relay signal connections." },
+      { img: "jumper-wires", name: "Jumper Wires", qty: 8, purpose: "Connects sensor, ESP32, relay module, and external pump power loop." }
+    ],
+    pins: [
+      ["Water Sensor VCC", "ESP32 3.3V (3V3)"],
+      ["Water Sensor GND", "ESP32 GND"],
+      ["Water Sensor Signal", "ESP32 GPIO 34 (ADC1)"],
+      ["Relay VCC", "Supply matching relay module's rated coil voltage (check 3.3V vs 5V)"],
+      ["Relay GND", "ESP32 GND (where required by the module's input design)"],
+      ["Relay IN", "ESP32 GPIO 26 (check 3.3V input compatibility)"],
+      ["External Power Supply (+)", "Relay COM terminal"],
+      ["Relay NO terminal", "DC Water Pump (+) with 1N4007 flyback diode across pump"],
+      ["DC Water Pump (−)", "External Power Supply (−)"]
+    ],
+    steps: [
+      ["Wire the Water-Level Sensor to Container B and ESP32.", "Connect Sensor `VCC` → `3V3`, `GND` → `GND`, and `Signal` → `GPIO 34`. Mount the sensor inside Container B at the desired maximum water level.", "wiring-automatic-water-tank-filling"],
+      ["Connect the Single-Channel Relay Module.", "Verify your relay module's rated coil voltage and 3.3V input compatibility first! Connect `IN` → `GPIO 26`, `VCC` → rated relay supply, and `GND` → `ESP32 GND` (if required by the module).", "relay-com-no-nc"],
+      ["Wire the DC Pump through Relay COM and NO.", "Connect External Supply `+` → Relay `COM`, Relay `NO` → Pump `+`, and Pump `−` → External Supply `−`. Place a `1N4007` flyback diode (stripe toward `+`) across the pump terminals for motor suppression.", "wiring-automatic-water-tank-filling"],
+      ["Place Pump in Container A and Pipe to Container B.", "Submerge the pump in Container A (water source), route the water pipe into Container B, and keep the ESP32, relay, and battery supply completely away from water.", "proj-automatic-water-tank-filling"]
+    ],
+    code: `// Automatic Water Tank Filling System — ESP32 (GPIO 34 & GPIO 26)
+// Water Sensor: VCC -> 3.3V | GND -> GND | Signal -> GPIO 34
+// Relay Module: IN -> GPIO 26 (COM/NO switches external pump supply)
+
+const int WATER_SENSOR_PIN = 34;   // Analogue water-level sensor in Container B
+const int RELAY_PIN        = 26;   // Relay IN control pin
+
+// CALIBRATION (Example values: Dry ~ 0, Wet ~ 1900, Threshold = 1000)
+// Test your own sensor in Serial Monitor (115200 baud) and adjust:
+const int  WATER_THRESHOLD  = 1000;
+const bool HIGHER_MEANS_WET = true;  // Set false if your sensor drops when wet
+
+// RELAY LOGIC: Most opto-isolated modules are active-LOW (LOW = ON, HIGH = OFF).
+// Set RELAY_ACTIVE_LOW to false if your relay turns ON with HIGH.
+const bool RELAY_ACTIVE_LOW = true;
+
+// SAFETY: Maximum continuous pump run time (e.g. 20 seconds) to prevent dry-running/overflow
+const unsigned long MAX_PUMP_RUN_MS = 20000UL;
+
+bool pumpRunning = false;
+bool safetyLocked = false;
+unsigned long pumpStartMs = 0;
+
+void setPump(bool turnOn) {
+  pumpRunning = turnOn;
+  if (RELAY_ACTIVE_LOW) digitalWrite(RELAY_PIN, turnOn ? LOW : HIGH);
+  else                  digitalWrite(RELAY_PIN, turnOn ? HIGH : LOW);
+}
+
+void setup() {
+  Serial.begin(115200);
+  pinMode(RELAY_PIN, OUTPUT);
+  setPump(false);                  // Keep pump OFF during initial startup
+  analogReadResolution(12);        // 0 - 4095 ADC range
+  delay(400);
+  Serial.println("Automatic Water Tank Filling System Ready");
+}
+
+void loop() {
+  int reading = analogRead(WATER_SENSOR_PIN);
+
+  bool tankFull = HIGHER_MEANS_WET
+    ? (reading >= WATER_THRESHOLD)
+    : (reading <= WATER_THRESHOLD);
+
+  if (tankFull) {
+    safetyLocked = false;          // Tank reached sensor -> reset timeout & stop pump
+    if (pumpRunning) setPump(false);
+  } else if (!safetyLocked) {
+    if (!pumpRunning) {
+      pumpStartMs = millis();
+      setPump(true);               // Sensor dry -> activate relay & start pump
+    } else if (millis() - pumpStartMs >= MAX_PUMP_RUN_MS) {
+      setPump(false);              // Timeout safety stop (prevents dry-running)
+      safetyLocked = true;
+      Serial.println("SAFETY TIMEOUT: Pump stopped! Check Container A source water.");
+    }
+  }
+
+  Serial.print("Sensor ADC: ");
+  Serial.print(reading);
+  Serial.print(" | Tank: ");
+  Serial.print(tankFull ? "FULL (Wet)" : "NEEDS WATER (Dry)");
+  Serial.print(" | Pump: ");
+  Serial.println(pumpRunning ? "ON" : "OFF");
+
+  delay(350);
+}`,
+    codeNotes: [
+      "**Calibration Exercise:** Example readings are Dry ≈ `0`, Wet ≈ `1900`, Initial Threshold = `1000`. Because every sensor and water sample differs, open Serial Monitor at `115200` baud to measure your own dry/wet values and set `HIGHER_MEANS_WET` accordingly.",
+      "**Safe Startup & Relay Logic:** `setPump(false)` runs in `setup()` before anything else so the pump stays OFF on boot, and `RELAY_ACTIVE_LOW` lets you match either active-LOW or active-HIGH relay boards.",
+      "**Single-Sensor Note & Timeout:** A single sensor provides ON/OFF control around one level and may switch frequently if water splashes on the probe. `MAX_PUMP_RUN_MS` (20 s) prevents running the pump dry if Container A runs out of water."
+    ],
+    resultImg: "proj-automatic-water-tank-filling",
+    resultText: "When Container B's sensor is dry, the relay clicks ON and pumps water from Container A into Container B. The instant water reaches the sensor, the relay switches OFF and stops the pump — and restarts automatically if water drops below the sensor again!",
+    experiments: {
+      list: [
+        "Calibration: Open Serial Monitor (115200 baud) and note your dry (~0) and wet (~1900) ADC readings around threshold 1000.",
+        "Experiment A — Sensor Dry: Keep Container B empty below the sensor. Expected result: Relay activates and Pump turns ON.",
+        "Experiment B — Sensor Immersed in Water: Let water reach the sensor (or dip it in water). Expected result: Relay deactivates and Pump turns OFF.",
+        "Experiment C — Remove Sensor from Water: Lift the sensor or drain Container B below the sensor. Expected result: Pump turns ON again automatically."
+      ],
+      rows: [
+        { key: "expA", label: "Experiment A (Sensor Dry)", placeholder: "Expected: Pump ON · Relay activated" },
+        { key: "expB", label: "Experiment B (Sensor in Water)", placeholder: "Expected: Pump OFF · Relay deactivated" },
+        { key: "expC", label: "Experiment C (Removed from Water)", placeholder: "Expected: Pump ON again automatically" }
+      ]
+    },
+    quiz: [
+      {
+        q: "Which relay terminals should the external pump positive wire use so the pump stays OFF when the relay is idle?",
+        options: ["COM and NO (Normally Open)", "COM and NC (Normally Closed)", "VCC and GND", "GPIO 34 and 3V3"],
+        answer: 0
+      },
+      {
+        q: "Why must you NEVER power the DC water pump directly from an ESP32 GPIO pin?",
+        options: [
+          "A pump draws far more current than a GPIO pin can supply and can permanently damage the ESP32",
+          "ESP32 GPIO pins only output AC voltage",
+          "The pump will spin backwards",
+          "Serial Monitor stops working at 115200 baud"
+        ],
+        answer: 0
+      },
+      {
+        q: "Why do we add a `MAX_PUMP_RUN_MS` timeout in the Arduino code?",
+        options: [
+          "To prevent the pump from running dry or overflowing if Container A empties or the sensor disconnects",
+          "To increase the pump's water pressure",
+          "To make the relay switch faster",
+          "To disable ADC calibration"
+        ],
+        answer: 0
+      },
+      {
+        q: "If your relay clicks ON when the tank is full and OFF when dry, what should you check?",
+        options: [
+          "Toggle `RELAY_ACTIVE_LOW` (or `HIGHER_MEANS_WET`) and verify your COM/NO wiring",
+          "Connect the pump to NC instead of GND",
+          "Power the water sensor from 12V",
+          "Remove the breadboard"
+        ],
+        answer: 0
+      }
+    ],
+    trouble: [
+      ["Pump not starting", "Check that the external pump power supply is charged/switched ON, verify `Supply+ → COM` and `NO → Pump+`, and check `RELAY_ACTIVE_LOW`."],
+      ["Pump not stopping when water reaches sensor", "Open Serial Monitor at 115200 baud: check if `reading` crosses `WATER_THRESHOLD` (1000) or if `RELAY_ACTIVE_LOW` / `HIGHER_MEANS_WET` needs flipping."],
+      ["Relay not switching", "Confirm your relay module's rated coil voltage (3.3V vs 5V) and 3.3V `IN` compatibility on `GPIO 26`, and ensure `GND` is connected where required."],
+      ["Incorrect sensor readings", "Verify `VCC → 3V3`, `GND → GND`, `Signal → GPIO 34`, and dry off any water bridged across the top connector pins."],
+      ["Incorrect power supply or loose wiring", "Never power the pump from ESP32 `3V3`/`VIN`; use a dedicated external supply matching the pump and tighten all screw-terminal and breadboard connections."]
+    ],
+    challenge: "Upgrade your system by adding: (1) a buzzer warning, (2) a Red LED when the tank needs water, (3) a Green LED when the tank reaches the required level, and (4) a second water-level sensor in Container A for source-container low-water protection so the pump never runs dry!"
   }
 });
 
@@ -1626,8 +1809,8 @@ window.PROJECT_LIST = [
   "one-second-blink", "fast-blink", "sos-signal", "traffic-lights", "police-lights", "dj-lights", "running-lights", "knight-rider", "random-lights",
   "first-buzzer", "electronic-doorbell", "security-alarm", "sos-sound", "mini-piano", "police-siren",
   "virtual-buzzer-wire", "virtual-locker",
-  "light-detector", "automatic-night-light", "temperature-monitor", "soilsense-monitor", "soil-moisture-detector", "water-level-monitor",
+  "light-detector", "automatic-night-light", "temperature-monitor", "soilsense-monitor", "soil-moisture-detector",
   "soil-moisture-traffic-lights",
-  "automatic-plant-watering", "smart-irrigation", "automatic-fan", "smart-street-light", "water-tank-alarm", "water-tank-buzzer-alert", "finger-light-controller",
+  "automatic-plant-watering", "smart-irrigation", "automatic-fan", "smart-street-light", "water-tank-alarm", "water-tank-buzzer-alert", "automatic-water-tank-filling", "finger-light-controller",
   "mini-robot-car", "obstacle-avoiding-robot", "line-following-robot", "bluetooth-controlled-robot"
 ].map(id => window.PROJECTS_DATA[id]);

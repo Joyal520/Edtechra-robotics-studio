@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 460" width="860" height="460">
+  <rect width="860" height="460" rx="18" fill="#f8fafc"/>
+  <text x="430" y="32" text-anchor="middle" font-family="Inter, Segoe UI, sans-serif" font-size="18" font-weight="800" fill="#0f172a">Automatic Water Tank Filling System — Complete Wiring Diagram</text>
+  <text x="430" y="52" text-anchor="middle" font-family="Inter, Segoe UI, sans-serif" font-size="12" fill="#475569">Sensor on GPIO 34 · Relay IN on GPIO 26 · Pump switched via Relay COM &amp; NO with External Power Supply</text>
+
+  <!-- Water Level Sensor (Top Left) -->
+  <rect x="34" y="84" width="186" height="160" rx="12" fill="#0f172a" stroke="#0284c7" stroke-width="2.5"/>
+  <text x="127" y="112" text-anchor="middle" font-family="Inter, sans-serif" font-size="14" font-weight="800" fill="#e0f2fe">Water Sensor</text>
+  <text x="127" y="128" text-anchor="middle" font-family="Inter, sans-serif" font-size="10.5" fill="#7dd3fc">(In Container B)</text>
+  <circle cx="206" cy="152" r="5.5" fill="#ef4444" stroke="#fff" stroke-width="1.5"/>
+  <text x="194" y="156" text-anchor="end" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" fill="#fca5a5">VCC</text>
+  <circle cx="206" cy="182" r="5.5" fill="#64748b" stroke="#fff" stroke-width="1.5"/>
+  <text x="194" y="186" text-anchor="end" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" fill="#cbd5e1">GND</text>
+  <circle cx="206" cy="212" r="5.5" fill="#0ea5e9" stroke="#fff" stroke-width="1.5"/>
+  <text x="194" y="216" text-anchor="end" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" fill="#7dd3fc">Signal</text>
+
+  <!-- ESP32 (Center Left) -->
+  <rect x="275" y="84" width="175" height="260" rx="14" fill="#1e293b" stroke="#334155" stroke-width="3"/>
+  <rect x="318" y="70" width="90" height="20" rx="4" fill="#64748b"/>
+  <text x="362" y="116" text-anchor="middle" font-family="Inter, sans-serif" font-size="16" font-weight="800" fill="#f8fafc">ESP32</text>
+  <text x="362" y="133" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" fill="#94a3b8">DevKit V1 (3.3V)</text>
+
+  <!-- ESP32 Left Pins -->
+  <circle cx="287" cy="152" r="5.5" fill="#ef4444" stroke="#fff" stroke-width="1.5"/>
+  <text x="299" y="156" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" fill="#fca5a5">3V3</text>
+  <circle cx="287" cy="182" r="5.5" fill="#64748b" stroke="#fff" stroke-width="1.5"/>
+  <text x="299" y="186" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" fill="#cbd5e1">GND</text>
+  <circle cx="287" cy="212" r="5.5" fill="#0ea5e9" stroke="#fff" stroke-width="1.5"/>
+  <text x="299" y="216" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" fill="#7dd3fc">GPIO 34</text>
+
+  <!-- ESP32 Right Pins -->
+  <circle cx="438" cy="182" r="5.5" fill="#64748b" stroke="#fff" stroke-width="1.5"/>
+  <text x="426" y="186" text-anchor="end" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" fill="#cbd5e1">GND</text>
+  <circle cx="438" cy="222" r="5.5" fill="#f59e0b" stroke="#fff" stroke-width="1.5"/>
+  <text x="426" y="226" text-anchor="end" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" fill="#fde68a">GPIO 26</text>
+
+  <!-- Sensor <-> ESP32 Wires -->
+  <line x1="212" y1="152" x2="281" y2="152" stroke="#ef4444" stroke-width="3.5" stroke-linecap="round"/>
+  <line x1="212" y1="182" x2="281" y2="182" stroke="#475569" stroke-width="3.5" stroke-linecap="round"/>
+  <line x1="212" y1="212" x2="281" y2="212" stroke="#0ea5e9" stroke-width="3.5" stroke-linecap="round"/>
+
+  <!-- Single-Channel Relay Module (Center Right) -->
+  <rect x="515" y="84" width="160" height="220" rx="12" fill="#172554" stroke="#2563eb" stroke-width="2.5"/>
+  <rect x="550" y="114" width="90" height="58" rx="6" fill="#3b82f6" stroke="#93c5fd" stroke-width="1.5"/>
+  <text x="595" y="147" text-anchor="middle" font-family="Inter, sans-serif" font-size="12" font-weight="800" fill="#ffffff">RELAY</text>
+
+  <!-- Relay Input Pins (Left) -->
+  <circle cx="527" cy="146" r="5.5" fill="#ef4444" stroke="#fff" stroke-width="1.5"/>
+  <text x="539" y="150" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#fca5a5">VCC*</text>
+  <circle cx="527" cy="182" r="5.5" fill="#64748b" stroke="#fff" stroke-width="1.5"/>
+  <text x="539" y="186" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#cbd5e1">GND</text>
+  <circle cx="527" cy="222" r="5.5" fill="#f59e0b" stroke="#fff" stroke-width="1.5"/>
+  <text x="539" y="226" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#fde68a">IN</text>
+
+  <!-- ESP32 <-> Relay Wires -->
+  <line x1="444" y1="182" x2="521" y2="182" stroke="#475569" stroke-width="3.5" stroke-linecap="round"/>
+  <line x1="444" y1="222" x2="521" y2="222" stroke="#f59e0b" stroke-width="3.5" stroke-linecap="round"/>
+  <text x="482" y="140" text-anchor="middle" font-family="Inter, sans-serif" font-size="9.5" font-weight="700" fill="#b91c1c">Rated Supply*</text>
+  <line x1="472" y1="146" x2="521" y2="146" stroke="#ef4444" stroke-width="3" stroke-dasharray="4 3"/>
+
+  <!-- Relay Output Terminals (Right) -->
+  <circle cx="663" cy="146" r="6" fill="#22c55e" stroke="#fff" stroke-width="1.5"/>
+  <text x="651" y="150" text-anchor="end" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" fill="#bbf7d0">COM</text>
+  <circle cx="663" cy="196" r="6" fill="#10b981" stroke="#fff" stroke-width="1.5"/>
+  <text x="651" y="200" text-anchor="end" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" fill="#6ee7b7">NO</text>
+  <circle cx="663" cy="246" r="6" fill="#94a3b8" stroke="#fff" stroke-width="1.5"/>
+  <text x="651" y="250" text-anchor="end" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" fill="#cbd5e1">NC</text>
+
+  <!-- External Power Supply (Bottom Center) -->
+  <rect x="495" y="330" width="165" height="68" rx="10" fill="#1e293b" stroke="#dc2626" stroke-width="2"/>
+  <text x="577" y="354" text-anchor="middle" font-family="Inter, sans-serif" font-size="12" font-weight="800" fill="#f8fafc">External Pump Supply</text>
+  <text x="577" y="370" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" fill="#fca5a5">(e.g. 5V / 6V / 12V DC)</text>
+  <text x="528" y="388" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" fill="#f87171">(+)</text>
+  <text x="612" y="388" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" fill="#cbd5e1">(−)</text>
+
+  <!-- DC Water Pump (Right) -->
+  <rect x="720" y="156" width="110" height="108" rx="14" fill="#0f172a" stroke="#10b981" stroke-width="2.5"/>
+  <text x="775" y="196" text-anchor="middle" font-family="Inter, sans-serif" font-size="13" font-weight="800" fill="#ecfdf5">DC Water</text>
+  <text x="775" y="214" text-anchor="middle" font-family="Inter, sans-serif" font-size="13" font-weight="800" fill="#ecfdf5">Pump</text>
+  <text x="775" y="236" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" fill="#6ee7b7">+ Flyback Diode</text>
+
+  <!-- Power Loop Wires -->
+  <!-- Supply (+) -> Relay COM -->
+  <path d="M 520 330 L 520 315 L 690 315 L 690 146 L 669 146" fill="none" stroke="#dc2626" stroke-width="3.5" stroke-linejoin="round"/>
+  <!-- Relay NO -> Pump (+) -->
+  <line x1="669" y1="196" x2="720" y2="196" stroke="#10b981" stroke-width="3.5"/>
+  <!-- Pump (-) -> Supply (-) -->
+  <path d="M 775 264 L 775 364 L 660 364" fill="none" stroke="#334155" stroke-width="3.5" stroke-linejoin="round"/>
+
+  <!-- Safety Banner -->
+  <rect x="34" y="412" width="796" height="32" rx="8" fill="#fef3c7" stroke="#f59e0b" stroke-width="1"/>
+  <text x="432" y="432" text-anchor="middle" font-family="Inter, sans-serif" font-size="11.5" font-weight="700" fill="#92400e">*Check your relay module's rated coil voltage (3.3V vs 5V) and 3.3V IN compatibility. Add a flyback diode (1N4007) across pump terminals.</text>
+</svg>
