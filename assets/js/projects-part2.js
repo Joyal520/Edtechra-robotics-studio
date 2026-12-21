@@ -1800,6 +1800,314 @@ void loop() {
       ["Incorrect power supply or loose wiring", "Never power the pump from ESP32 `3V3`/`VIN`; use a dedicated external supply matching the pump and tighten all screw-terminal and breadboard connections."]
     ],
     challenge: "Upgrade your system by adding: (1) a buzzer warning, (2) a Red LED when the tank needs water, (3) a Green LED when the tank reaches the required level, and (4) a second water-level sensor in Container A for source-container low-water protection so the pump never runs dry!"
+  },
+
+  "water-pump-controller": {
+    id: "water-pump-controller",
+    name: "ESP32 Water Pump Controller",
+    cat: "Automation",
+    diff: "Beginner",
+    time: "45 min",
+    img: "proj-water-pump-controller",
+    diagramSlug: "water-pump-controller",
+    esp32: true,
+    explain: "Turn your ESP32 into a standalone Wi-Fi Access Point (`WaterPump_Controller`) that hosts its own mobile-friendly Water Pump Controller web dashboard at `http://192.168.4.1`! Connect your phone or laptop directly to the ESP32's Wi-Fi network and tap TURN ON or TURN OFF to switch a DC water pump via a 1-channel relay on GPIO 26 — no router or extra libraries required.",
+    objective: "Wire a 1-channel relay and external DC water pump to ESP32 GPIO 26, upload the built-in Wi-Fi WebServer sketch, and control the pump wirelessly from the Water Pump Controller app.",
+    objectivesList: [
+      "Create a standalone Wi-Fi Access Point (`WiFi.softAP`) on the ESP32 at `192.168.4.1`.",
+      "Serve a responsive HTML/JS control dashboard and JSON REST API (`/on`, `/off`, `/status`) using `WebServer.h`.",
+      "Drive a 1-channel relay module safely on `GPIO 26` with pre-boot OFF initialization (`RELAY_ACTIVE_LOW`).",
+      "Isolate external DC pump power through Relay `COM` and `NO` terminals with optional `MAX_RUN_MS` dry-run protection."
+    ],
+    safetyDiagrams: ["safety-relay-low-voltage-load", "safety-battery-safety"],
+    safetyWarning: "NEVER power a water pump directly from the ESP32. Route only the external DC supply through Relay COM and NO, add a 1N4007 flyback diode across the pump terminals, and remember the app shows the commanded relay state (not physical flow).",
+    components: [
+      { img: "esp32-devkit-v1", name: "ESP32 DevKit V1", qty: 1, purpose: "Hosts the WaterPump_Controller Wi-Fi AP and web server, and controls GPIO 26." },
+      { img: "relay-module", name: "1-Channel Relay Module", qty: 1, purpose: "Switches the external DC pump circuit via COM and NO terminals." },
+      { img: "water-pump", name: "DC Water Pump", qty: 1, purpose: "Pumps water when the relay is commanded ON." },
+      { img: "battery-holder-aa", name: "External DC Power Supply", qty: 1, purpose: "Dedicated battery pack or DC supply matching the pump's rated voltage." },
+      { img: "breadboard", name: "Breadboard & Jumper Wires", qty: 1, purpose: "Connects ESP32 GPIO 26, VCC, and GND to the relay module." }
+    ],
+    pins: [
+      ["Relay IN", "ESP32 GPIO 26"],
+      ["Relay VCC", "ESP32 3.3V (or VIN/5V if your relay module requires 5V)"],
+      ["Relay GND", "ESP32 GND"],
+      ["External DC Supply (+)", "Relay COM"],
+      ["Relay NO", "DC Water Pump (+) with 1N4007 flyback diode across pump"],
+      ["DC Water Pump (−)", "External DC Supply (−)"]
+    ],
+    steps: [
+      ["Connect the 1-Channel Relay Module to the ESP32.", "Wire `IN` → `GPIO 26`, `GND` → `GND`, and `VCC` → `3.3V` (or `VIN/5V` if your module requires 5V).", "wiring-water-pump-controller"],
+      ["Understand COM and NO before wiring the pump.", "Use `COM` and `NO` (Normally Open) so the pump stays OFF when the ESP32 is unpowered or rebooting.", "relay-com-no-nc"],
+      ["Wire the external DC pump circuit.", "Connect External Supply `+` → Relay `COM`, Relay `NO` → Pump `+`, and Pump `−` → External Supply `−`.", "wiring-water-pump-controller"]
+    ],
+    code: `/*
+ * ESP32 Water Pump Controller
+ * Board : ESP32 DevKit V1  (Arduino IDE: "ESP32 Dev Module")
+ * Relay : 1-channel module, IN -> GPIO 26, VCC -> 3.3V (or VIN/5V if your module needs it), GND -> GND
+ * Pump  : external DC supply through relay COM and NO (never through the ESP32)
+ *
+ * Wi-Fi : SSID WaterPump_Controller / password pump1234 / http://192.168.4.1
+ * API   : GET /  (dashboard)   GET /on   GET /off   GET /status   (JSON)
+ *
+ * Library: only the ESP32 Arduino core (WiFi.h, WebServer.h). Nothing else to install.
+ */
+
+#include <WiFi.h>
+#include <WebServer.h>
+
+// ---------------- Configuration ----------------
+const char*   AP_SSID  = "WaterPump_Controller";
+const char*   AP_PASS  = "pump1234";            // must be 8+ characters
+const uint8_t RELAY_PIN = 26;
+const bool    RELAY_ACTIVE_LOW = true;          // true: LOW = relay ON, HIGH = relay OFF. Set false for the opposite.
+const unsigned long MAX_RUN_MS = 0;             // safety auto-OFF in ms (0 = disabled), e.g. 600000 = 10 min dry-run protection
+
+IPAddress apIP(192, 168, 4, 1);
+IPAddress apGW(192, 168, 4, 1);
+IPAddress apMask(255, 255, 255, 0);
+
+WebServer server(80);
+bool          pumpOn = false;      // COMMANDED relay state (no feedback sensor exists)
+unsigned long onSince = 0;
+uint32_t      cmdCount = 0;
+uint32_t      bootId;              // changes on every restart so the UI can detect reboots
+
+// ---------------- Web interface ----------------
+const char INDEX_HTML[] PROGMEM = R"rawliteral(<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Water Pump Controller</title>
+<style>
+:root{--bg:#eaf4fd;--card:#fff;--ink:#12324f;--mut:#6b869e;--blue:#2d8fe6;--lb:#d6eafc;--g:#1fb86a;--r:#e5484d;--a:#f2a516;--sh:0 8px 28px rgba(45,143,230,.14)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:linear-gradient(180deg,#d9ecfc,var(--bg) 40%);color:var(--ink);min-height:100vh}
+.wrap{max-width:560px;margin:0 auto;padding:max(16px,env(safe-area-inset-top)) 16px 32px}
+header{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 2px 16px}
+h1{font-size:1.25rem;margin:0}
+.pill{display:flex;align-items:center;gap:8px;background:#fff;border-radius:99px;padding:8px 14px;box-shadow:var(--sh);font-size:.82rem;font-weight:600;white-space:nowrap}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--a);transition:.3s}
+.dot.ok{background:var(--g);box-shadow:0 0 0 4px rgba(31,184,106,.2)}.dot.bad{background:var(--r);box-shadow:0 0 0 4px rgba(229,72,77,.2)}
+.card{background:var(--card);border-radius:24px;box-shadow:var(--sh);padding:22px;margin-bottom:16px}
+.main{text-align:center}
+.pump{width:170px;height:170px;margin:4px auto 10px;border-radius:50%;background:var(--lb);display:grid;place-items:center;position:relative;transition:.4s}
+.pump.run{background:#d4f5e4;animation:pulse 2s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(31,184,106,.35)}100%{box-shadow:0 0 0 28px rgba(31,184,106,0)}}
+.pump svg{width:96px;height:96px}
+.imp{transform-origin:50px 50px}.run .imp{animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.state{font-size:1.5rem;font-weight:800;letter-spacing:.04em;margin:6px 0 2px;transition:color .3s}
+.state.run{color:var(--g)}.state.stop{color:var(--mut)}.state.unk{color:var(--a)}
+.sub{font-size:.8rem;color:var(--mut);margin:0 0 18px;min-height:1.1em}
+.btns{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+button{border:0;border-radius:18px;padding:22px 8px;font-size:1.05rem;font-weight:800;color:#fff;cursor:pointer;transition:transform .12s,box-shadow .2s,opacity .2s;letter-spacing:.03em}
+button:active:not(:disabled){transform:scale(.95)}
+.on{background:linear-gradient(135deg,#27c97a,#1a9f5c);box-shadow:0 8px 18px rgba(31,184,106,.35)}
+.off{background:linear-gradient(135deg,#f06268,#d23a40);box-shadow:0 8px 18px rgba(229,72,77,.3)}
+button:disabled{opacity:.45;cursor:not-allowed;box-shadow:none}
+.spin{display:inline-block;width:14px;height:14px;border:2px solid #fff6;border-top-color:#fff;border-radius:50%;animation:spin .7s linear infinite;vertical-align:-2px;margin-right:6px}
+h2{font-size:.78rem;text-transform:uppercase;letter-spacing:.09em;color:var(--mut);margin:0 0 12px}
+.row{display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid #edf3f9;font-size:.92rem}.row:last-child{border:0}
+.row b{font-weight:600}.row span{color:var(--mut)}
+.banner{display:none;background:#fdecec;color:#a3262b;border-radius:14px;padding:12px 14px;font-size:.88rem;margin-bottom:14px;font-weight:600}
+.banner.show{display:block}
+.note{background:#fff7e3;color:#8a5d00;border-radius:14px;padding:10px 14px;font-size:.78rem;margin-top:16px;text-align:left}
+ul{list-style:none;margin:0;padding:0;max-height:260px;overflow:auto}
+li{display:flex;gap:10px;padding:9px 0;border-bottom:1px solid #edf3f9;font-size:.86rem}li:last-child{border:0}
+li time{color:var(--mut);min-width:78px;font-variant-numeric:tabular-nums}
+li.err{color:var(--r)}li.ok{color:var(--g)}li.info{color:var(--ink)}
+.empty{color:var(--mut);font-size:.86rem}
+</style></head><body><div class="wrap">
+<header><h1>Water Pump Controller</h1>
+<div class="pill"><i class="dot" id="dot"></i><span id="conn">Connecting…</span></div></header>
+
+<div class="banner" id="banner"></div>
+
+<section class="card main">
+ <div class="pump" id="pump">
+  <svg viewBox="0 0 100 100" fill="none" stroke="#2d8fe6" stroke-width="4" stroke-linejoin="round">
+   <circle cx="50" cy="50" r="38" fill="#fff"/>
+   <g class="imp" fill="#2d8fe6" stroke="none"><path d="M50 50 L50 18 A32 32 0 0 1 78 34 Z"/><path d="M50 50 L78 66 A32 32 0 0 1 50 82 Z"/><path d="M50 50 L22 66 A32 32 0 0 1 22 34 Z" opacity=".75"/></g>
+   <circle cx="50" cy="50" r="6" fill="#fff" stroke="#2d8fe6"/>
+  </svg>
+ </div>
+ <div class="state unk" id="state">CHECKING…</div>
+ <p class="sub" id="sub">Waiting for ESP32</p>
+ <div class="btns">
+  <button class="on" id="bon">TURN ON</button>
+  <button class="off" id="boff">TURN OFF</button>
+ </div>
+ <div class="note">Status shows the <b>relay command</b> the ESP32 is holding. There is no flow or current sensor, so the app cannot confirm the pump is physically running.</div>
+</section>
+
+<section class="card"><h2>Connection</h2>
+ <div class="row"><b>ESP32</b><span id="c1">Checking…</span></div>
+ <div class="row"><b>Wi-Fi network</b><span id="c2">WaterPump_Controller</span></div>
+ <div class="row"><b>Device IP</b><span id="c3">192.168.4.1</span></div>
+ <div class="row"><b>Last status update</b><span id="c4">—</span></div>
+</section>
+
+<section class="card"><h2>Activity</h2><div id="latest" class="empty">No activity yet.</div><ul id="log"></ul></section>
+</div>
+<script>
+const BASE = location.protocol.startsWith('http') ? '' : 'http://192.168.4.1';
+const $ = id => document.getElementById(id);
+let busy = false, online = null, pump = null, fails = 0, boot = null, log = [];
+
+const now = () => new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit'});
+function addLog(msg, type){ log.unshift({t:now(), msg, type}); log = log.slice(0,40); drawLog(); }
+function drawLog(){
+  $('latest').innerHTML = log.length ? '<b>Latest:</b> ' + log[0].t + ' – ' + log[0].msg : 'No activity yet.';
+  $('log').innerHTML = log.map(e => '<li class="'+e.type+'"><time>'+e.t+'</time><span>'+e.msg+'</span></li>').join('');
+}
+async function api(path){
+  const c = new AbortController(), to = setTimeout(() => c.abort(), 3000);
+  try{
+    const r = await fetch(BASE + path, {cache:'no-store', signal:c.signal});
+    if(!r.ok) throw new Error('HTTP ' + r.status);
+    return await r.json();
+  } finally { clearTimeout(to); }
+}
+function draw(){
+  const known = pump !== null && online;
+  $('pump').className = 'pump' + (known && pump ? ' run' : '');
+  $('state').className = 'state ' + (!known ? 'unk' : pump ? 'run' : 'stop');
+  $('state').textContent = !known ? (online === null ? 'CHECKING…' : 'NO CONNECTION') : pump ? 'PUMP RUNNING' : 'PUMP STOPPED';
+  $('sub').textContent = !known ? 'Last known state may be outdated' : pump ? 'Relay commanded ON' : 'Relay commanded OFF';
+  $('dot').className = 'dot ' + (online === null ? '' : online ? 'ok' : 'bad');
+  $('conn').textContent = online === null ? 'Connecting…' : online ? 'ESP32 connected' : 'ESP32 offline';
+  $('c1').textContent = online === null ? 'Checking…' : online ? 'Connected' : 'Unreachable';
+  $('banner').className = 'banner' + (online === false ? ' show' : '');
+  $('banner').textContent = 'Cannot reach the ESP32. Make sure this device is on the "WaterPump_Controller" Wi-Fi (password pump1234). The pump state is unknown.';
+  $('bon').disabled = $('boff').disabled = busy;
+  if(!busy){ $('bon').textContent = 'TURN ON'; $('boff').textContent = 'TURN OFF'; }
+}
+function applyState(s){
+  if(boot !== null && s.boot !== boot) addLog('ESP32 restarted – pump forced OFF', 'info');
+  boot = s.boot;
+  pump = s.pump === 'on';
+  $('c2').textContent = s.ssid; $('c3').textContent = s.ip;
+  $('c4').textContent = now();
+}
+function setOnline(ok){
+  if(ok){ fails = 0; if(online === false) addLog('Connection restored', 'ok'); online = true; }
+  else { fails++; if(fails >= 2 && online !== false){ online = false; addLog('Connection lost – ESP32 unreachable', 'err'); } }
+}
+async function poll(){
+  if(!busy){
+    try{ applyState(await api('/status')); setOnline(true); }
+    catch(e){ setOnline(false); }
+    draw();
+  }
+  setTimeout(poll, 2000);
+}
+async function send(cmd){
+  if(busy) return;
+  busy = true;
+  const b = cmd === 'on' ? $('bon') : $('boff');
+  draw(); b.innerHTML = '<i class="spin"></i>Sending';
+  try{
+    const s = await api('/' + cmd);
+    applyState(s); setOnline(true);
+    addLog('Pump ' + cmd.toUpperCase() + ' command sent – relay now ' + (pump ? 'ON' : 'OFF'), 'ok');
+  }catch(e){
+    online = false; fails = 2;
+    addLog('FAILED: ' + cmd.toUpperCase() + ' command (' + (e.name === 'AbortError' ? 'timeout' : e.message) + ')', 'err');
+  }
+  busy = false; draw();
+}
+$('bon').onclick = () => send('on');
+$('boff').onclick = () => send('off');
+draw(); drawLog(); poll();
+</script></body></html>)rawliteral";
+
+// ---------------- Relay control ----------------
+void applyRelay(bool on) {
+  // ACTIVE_LOW: ON = LOW, OFF = HIGH.  ACTIVE_HIGH: ON = HIGH, OFF = LOW.
+  digitalWrite(RELAY_PIN, (on != RELAY_ACTIVE_LOW) ? HIGH : LOW);
+  if (on && !pumpOn) onSince = millis();
+  pumpOn = on;
+}
+
+void sendState() {
+  String j = "{\"ok\":true,\"pump\":\"";
+  j += pumpOn ? "on" : "off";
+  j += "\",\"relay_gpio\":" + String(RELAY_PIN);
+  j += ",\"active_low\":" + String(RELAY_ACTIVE_LOW ? "true" : "false");
+  j += ",\"verified\":false";                        // commanded state only; no feedback sensor
+  j += ",\"max_run_ms\":" + String(MAX_RUN_MS);
+  j += ",\"commands\":" + String(cmdCount);
+  j += ",\"boot\":" + String(bootId);
+  j += ",\"uptime_ms\":" + String(millis());
+  j += ",\"ssid\":\"" + String(AP_SSID) + "\"";
+  j += ",\"ip\":\"" + WiFi.softAPIP().toString() + "\"}";
+  server.sendHeader("Cache-Control", "no-store");
+  server.sendHeader("Access-Control-Allow-Origin", "*");
+  server.send(200, "application/json", j);
+}
+
+void handleOn()     { applyRelay(true);  cmdCount++; sendState(); }
+void handleOff()    { applyRelay(false); cmdCount++; sendState(); }
+void handleStatus() { sendState(); }
+void handleRoot()   { server.sendHeader("Cache-Control", "no-store"); server.send_P(200, "text/html", INDEX_HTML); }
+void handleNotFound() {
+  server.sendHeader("Access-Control-Allow-Origin", "*");
+  server.send(404, "application/json", "{\"ok\":false,\"error\":\"not found\"}");
+}
+
+// ---------------- Setup / loop ----------------
+void setup() {
+  // Relay OFF *before* the pin becomes an output, so it never pulses on at boot.
+  digitalWrite(RELAY_PIN, RELAY_ACTIVE_LOW ? HIGH : LOW);
+  pinMode(RELAY_PIN, OUTPUT);
+  applyRelay(false);
+
+  Serial.begin(115200);
+  bootId = esp_random();
+
+  WiFi.mode(WIFI_AP);
+  WiFi.softAPConfig(apIP, apGW, apMask);
+  WiFi.softAP(AP_SSID, AP_PASS);
+
+  server.on("/", HTTP_GET, handleRoot);
+  server.on("/on", HTTP_GET, handleOn);
+  server.on("/off", HTTP_GET, handleOff);
+  server.on("/status", HTTP_GET, handleStatus);
+  server.onNotFound(handleNotFound);
+  server.begin();
+
+  Serial.printf("AP \"%s\" ready at http://%s  (relay GPIO %u, active-%s)\n",
+                AP_SSID, WiFi.softAPIP().toString().c_str(), RELAY_PIN, RELAY_ACTIVE_LOW ? "LOW" : "HIGH");
+}
+
+void loop() {
+  server.handleClient();
+  if (MAX_RUN_MS > 0 && pumpOn && millis() - onSince >= MAX_RUN_MS) {
+    applyRelay(false);                               // safety auto-OFF
+    Serial.println("Max run time reached - pump OFF");
+  }
+}`,
+    codeNotes: [
+      "**No Extra Libraries:** Uses only `WiFi.h` and `WebServer.h` built into the ESP32 Arduino core.",
+      "**Safe Pre-Boot OFF:** `digitalWrite(RELAY_PIN, HIGH)` runs before `pinMode(RELAY_PIN, OUTPUT)` so the relay never pulses ON during power-up.",
+      "**Wi-Fi Access Point:** Connect your phone or laptop to Wi-Fi `WaterPump_Controller` (password `pump1234`) and visit `http://192.168.4.1`.",
+      "**Dry-Run Safety:** Set `MAX_RUN_MS` (e.g. `600000` for 10 minutes) if you want automatic safety shutoff."
+    ],
+    interactiveApp: {
+      src: "apps/water-pump-controller.html",
+      title: "💧 Water Pump Controller App (Wi-Fi AP: 192.168.4.1)",
+      subtitle: "Connect to the 'WaterPump_Controller' Wi-Fi (password: pump1234), then use the app below or open http://192.168.4.1 directly.",
+      height: 760
+    },
+    resultImg: "proj-water-pump-controller",
+    resultText: "Upload the sketch, join the `WaterPump_Controller` Wi-Fi network (`pump1234`), open `http://192.168.4.1`, and tap TURN ON / TURN OFF to switch your physical DC water pump wirelessly!",
+    trouble: [
+      ["App shows 'ESP32 offline' or 'Cannot reach 192.168.4.1'", "Make sure your phone or computer is connected to the `WaterPump_Controller` Wi-Fi (`pump1234`), then open `http://192.168.4.1` directly in a browser tab (HTTPS pages block local HTTP fetch)."],
+      ["Relay clicks backwards (ON when OFF)", "Change `RELAY_ACTIVE_LOW` from `true` to `false` and re-upload."],
+      ["Pump does not spin", "Verify your external DC supply matches the pump voltage and is wired through `COM` and `NO`."]
+    ],
+    challenge: "Set `MAX_RUN_MS = 15000` (15 seconds) so the pump automatically turns OFF after 15 seconds as dry-run protection, and test it in the Activity log!"
   }
 });
 
@@ -1811,6 +2119,6 @@ window.PROJECT_LIST = [
   "virtual-buzzer-wire", "virtual-locker",
   "light-detector", "automatic-night-light", "temperature-monitor", "soilsense-monitor", "soil-moisture-detector",
   "soil-moisture-traffic-lights",
-  "automatic-plant-watering", "smart-irrigation", "automatic-fan", "smart-street-light", "water-tank-alarm", "water-tank-buzzer-alert", "automatic-water-tank-filling", "finger-light-controller",
+  "automatic-plant-watering", "smart-irrigation", "automatic-fan", "smart-street-light", "water-tank-alarm", "water-tank-buzzer-alert", "water-pump-controller", "automatic-water-tank-filling", "finger-light-controller",
   "mini-robot-car", "obstacle-avoiding-robot", "line-following-robot", "bluetooth-controlled-robot"
 ].map(id => window.PROJECTS_DATA[id]);

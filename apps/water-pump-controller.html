@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Water Pump Controller</title>
+<style>
+:root{--bg:#eaf4fd;--card:#fff;--ink:#12324f;--mut:#6b869e;--blue:#2d8fe6;--lb:#d6eafc;--g:#1fb86a;--r:#e5484d;--a:#f2a516;--sh:0 8px 28px rgba(45,143,230,.14)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:linear-gradient(180deg,#d9ecfc,var(--bg) 40%);color:var(--ink);min-height:100vh}
+.wrap{max-width:560px;margin:0 auto;padding:max(16px,env(safe-area-inset-top)) 16px 32px}
+header{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 2px 16px}
+h1{font-size:1.25rem;margin:0}
+.pill{display:flex;align-items:center;gap:8px;background:#fff;border-radius:99px;padding:8px 14px;box-shadow:var(--sh);font-size:.82rem;font-weight:600;white-space:nowrap}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--a);transition:.3s}
+.dot.ok{background:var(--g);box-shadow:0 0 0 4px rgba(31,184,106,.2)}.dot.bad{background:var(--r);box-shadow:0 0 0 4px rgba(229,72,77,.2)}
+.card{background:var(--card);border-radius:24px;box-shadow:var(--sh);padding:22px;margin-bottom:16px}
+.main{text-align:center}
+.pump{width:170px;height:170px;margin:4px auto 10px;border-radius:50%;background:var(--lb);display:grid;place-items:center;position:relative;transition:.4s}
+.pump.run{background:#d4f5e4;animation:pulse 2s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(31,184,106,.35)}100%{box-shadow:0 0 0 28px rgba(31,184,106,0)}}
+.pump svg{width:96px;height:96px}
+.imp{transform-origin:50px 50px}.run .imp{animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.state{font-size:1.5rem;font-weight:800;letter-spacing:.04em;margin:6px 0 2px;transition:color .3s}
+.state.run{color:var(--g)}.state.stop{color:var(--mut)}.state.unk{color:var(--a)}
+.sub{font-size:.8rem;color:var(--mut);margin:0 0 18px;min-height:1.1em}
+.btns{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+button{border:0;border-radius:18px;padding:22px 8px;font-size:1.05rem;font-weight:800;color:#fff;cursor:pointer;transition:transform .12s,box-shadow .2s,opacity .2s;letter-spacing:.03em}
+button:active:not(:disabled){transform:scale(.95)}
+.on{background:linear-gradient(135deg,#27c97a,#1a9f5c);box-shadow:0 8px 18px rgba(31,184,106,.35)}
+.off{background:linear-gradient(135deg,#f06268,#d23a40);box-shadow:0 8px 18px rgba(229,72,77,.3)}
+button:disabled{opacity:.45;cursor:not-allowed;box-shadow:none}
+.spin{display:inline-block;width:14px;height:14px;border:2px solid #fff6;border-top-color:#fff;border-radius:50%;animation:spin .7s linear infinite;vertical-align:-2px;margin-right:6px}
+h2{font-size:.78rem;text-transform:uppercase;letter-spacing:.09em;color:var(--mut);margin:0 0 12px}
+.row{display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid #edf3f9;font-size:.92rem}.row:last-child{border:0}
+.row b{font-weight:600}.row span{color:var(--mut)}
+.banner{display:none;background:#fdecec;color:#a3262b;border-radius:14px;padding:12px 14px;font-size:.88rem;margin-bottom:14px;font-weight:600}
+.banner.show{display:block}
+.note{background:#fff7e3;color:#8a5d00;border-radius:14px;padding:10px 14px;font-size:.78rem;margin-top:16px;text-align:left}
+ul{list-style:none;margin:0;padding:0;max-height:260px;overflow:auto}
+li{display:flex;gap:10px;padding:9px 0;border-bottom:1px solid #edf3f9;font-size:.86rem}li:last-child{border:0}
+li time{color:var(--mut);min-width:78px;font-variant-numeric:tabular-nums}
+li.err{color:var(--r)}li.ok{color:var(--g)}li.info{color:var(--ink)}
+.empty{color:var(--mut);font-size:.86rem}
+</style></head><body><div class="wrap">
+<header><h1>Water Pump Controller</h1>
+<div class="pill"><i class="dot" id="dot"></i><span id="conn">Connecting…</span></div></header>
+
+<div class="banner" id="banner"></div>
+
+<section class="card main">
+ <div class="pump" id="pump">
+  <svg viewBox="0 0 100 100" fill="none" stroke="#2d8fe6" stroke-width="4" stroke-linejoin="round">
+   <circle cx="50" cy="50" r="38" fill="#fff"/>
+   <g class="imp" fill="#2d8fe6" stroke="none"><path d="M50 50 L50 18 A32 32 0 0 1 78 34 Z"/><path d="M50 50 L78 66 A32 32 0 0 1 50 82 Z"/><path d="M50 50 L22 66 A32 32 0 0 1 22 34 Z" opacity=".75"/></g>
+   <circle cx="50" cy="50" r="6" fill="#fff" stroke="#2d8fe6"/>
+  </svg>
+ </div>
+ <div class="state unk" id="state">CHECKING…</div>
+ <p class="sub" id="sub">Waiting for ESP32</p>
+ <div class="btns">
+  <button class="on" id="bon">TURN ON</button>
+  <button class="off" id="boff">TURN OFF</button>
+ </div>
+ <div class="note">Status shows the <b>relay command</b> the ESP32 is holding. There is no flow or current sensor, so the app cannot confirm the pump is physically running.</div>
+</section>
+
+<section class="card"><h2>Connection</h2>
+ <div class="row"><b>ESP32</b><span id="c1">Checking…</span></div>
+ <div class="row"><b>Wi-Fi network</b><span id="c2">WaterPump_Controller</span></div>
+ <div class="row"><b>Device IP</b><span id="c3">192.168.4.1</span></div>
+ <div class="row"><b>Last status update</b><span id="c4">—</span></div>
+</section>
+
+<section class="card"><h2>Activity</h2><div id="latest" class="empty">No activity yet.</div><ul id="log"></ul></section>
+</div>
+<script>
+const BASE = 'http://192.168.4.1';
+const $ = id => document.getElementById(id);
+let busy = false, online = null, pump = null, fails = 0, boot = null, log = [];
+
+const now = () => new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit'});
+function addLog(msg, type){ log.unshift({t:now(), msg, type}); log = log.slice(0,40); drawLog(); }
+function drawLog(){
+  $('latest').innerHTML = log.length ? '<b>Latest:</b> ' + log[0].t + ' – ' + log[0].msg : 'No activity yet.';
+  $('log').innerHTML = log.map(e => '<li class="'+e.type+'"><time>'+e.t+'</time><span>'+e.msg+'</span></li>').join('');
+}
+async function api(path){
+  const c = new AbortController(), to = setTimeout(() => c.abort(), 3000);
+  try{
+    const r = await fetch(BASE + path, {cache:'no-store', signal:c.signal});
+    if(!r.ok) throw new Error('HTTP ' + r.status);
+    return await r.json();
+  } finally { clearTimeout(to); }
+}
+function draw(){
+  const known = pump !== null && online;
+  $('pump').className = 'pump' + (known && pump ? ' run' : '');
+  $('state').className = 'state ' + (!known ? 'unk' : pump ? 'run' : 'stop');
+  $('state').textContent = !known ? (online === null ? 'CHECKING…' : 'NO CONNECTION') : pump ? 'PUMP RUNNING' : 'PUMP STOPPED';
+  $('sub').textContent = !known ? 'Last known state may be outdated' : pump ? 'Relay commanded ON' : 'Relay commanded OFF';
+  $('dot').className = 'dot ' + (online === null ? '' : online ? 'ok' : 'bad');
+  $('conn').textContent = online === null ? 'Connecting…' : online ? 'ESP32 connected' : 'ESP32 offline';
+  $('c1').textContent = online === null ? 'Checking…' : online ? 'Connected' : 'Unreachable';
+  $('banner').className = 'banner' + (online === false ? ' show' : '');
+  $('banner').textContent = 'Cannot reach the ESP32 at http://192.168.4.1. Connect your device to "WaterPump_Controller" Wi-Fi (password pump1234) and open http://192.168.4.1 directly.';
+  $('bon').disabled = $('boff').disabled = busy;
+  if(!busy){ $('bon').textContent = 'TURN ON'; $('boff').textContent = 'TURN OFF'; }
+}
+function applyState(s){
+  if(boot !== null && s.boot !== boot) addLog('ESP32 restarted – pump forced OFF', 'info');
+  boot = s.boot;
+  pump = s.pump === 'on';
+  $('c2').textContent = s.ssid; $('c3').textContent = s.ip;
+  $('c4').textContent = now();
+}
+function setOnline(ok){
+  if(ok){ fails = 0; if(online === false) addLog('Connection restored', 'ok'); online = true; }
+  else { fails++; if(fails >= 2 && online !== false){ online = false; addLog('Connection lost – ESP32 unreachable', 'err'); } }
+}
+async function poll(){
+  if(!busy){
+    try{ applyState(await api('/status')); setOnline(true); }
+    catch(e){ setOnline(false); }
+    draw();
+  }
+  setTimeout(poll, 2000);
+}
+async function send(cmd){
+  if(busy) return;
+  busy = true;
+  const b = cmd === 'on' ? $('bon') : $('boff');
+  draw(); b.innerHTML = '<i class="spin"></i>Sending';
+  try{
+    const s = await api('/' + cmd);
+    applyState(s); setOnline(true);
+    addLog('Pump ' + cmd.toUpperCase() + ' command sent – relay now ' + (pump ? 'ON' : 'OFF'), 'ok');
+  }catch(e){
+    online = false; fails = 2;
+    addLog('FAILED: ' + cmd.toUpperCase() + ' command (' + (e.name === 'AbortError' ? 'timeout' : e.message) + ')', 'err');
+  }
+  busy = false; draw();
+}
+$('bon').onclick = () => send('on');
+$('boff').onclick = () => send('off');
+draw(); drawLog(); poll();
+</script></body></html>

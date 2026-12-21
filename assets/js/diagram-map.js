@@ -410,6 +410,20 @@ window.DIAGRAM_ASSETS = {
     "pins": "COM (Common), NO (Normally Open), NC (Normally Closed)",
     "kind": "schematic"
   },
+  "proj-water-pump-controller": {
+    "path": "assets/diagrams/projects/water-pump-controller.jpg",
+    "alt": "ESP32 Water Pump Controller (Relay + Wi-Fi App) — ESP32, 1-channel relay, smartphone Wi-Fi app, and DC water pump.",
+    "title": "ESP32 Water Pump Controller",
+    "pins": "Relay IN: GPIO 26; Wi-Fi AP: WaterPump_Controller (192.168.4.1); Pump via COM & NO",
+    "kind": "reference"
+  },
+  "wiring-water-pump-controller": {
+    "path": "assets/diagrams/wiring/water-pump-controller__wiring.svg",
+    "alt": "ESP32 Water Pump Controller Wiring Diagram: Relay IN on GPIO 26, Pump switched via COM and NO",
+    "title": "ESP32 Water Pump Controller — Wiring Diagram",
+    "pins": "Relay: VCC 3.3V/5V, GND GND, IN GPIO 26; Pump: Supply+ -> COM, NO -> Pump+",
+    "kind": "wiring"
+  },
   "wiring-virtual-buzzer-wire": {
     "path": "assets/diagrams/wiring/virtual-buzzer-wire__wiring.svg",
     "alt": "Virtual Buzzer Wire Game Wiring Diagram: ESP32 GPIO 25 to Buzzer (+), GND to Buzzer (-)",
@@ -854,6 +868,12 @@ window.CIRCUIT_BY_SLUG = {
     "wiring": "wiring-automatic-water-tank-filling",
     "pins": "Water Sensor: VCC 3.3V, GND GND, Signal GPIO 34; Relay IN: GPIO 26 (check 3.3V/5V module rating); Pump: External Supply+ -> COM, NO -> Pump+",
     "notes": "Use COM & NO with separate pump power supply + 1N4007 flyback diode; never power pump from ESP32 GPIO.",
+    "schematic": "relay-com-no-nc"
+  },
+  "water-pump-controller": {
+    "wiring": "wiring-water-pump-controller",
+    "pins": "Relay IN: GPIO 26, VCC: 3.3V (or VIN/5V if module requires), GND: GND; Pump: External Supply+ -> COM, NO -> Pump+",
+    "notes": "Wi-Fi AP SSID: WaterPump_Controller (pass: pump1234) at http://192.168.4.1; never route pump current through ESP32.",
     "schematic": "relay-com-no-nc"
   },
   "esp32-interactive-mini-piano": {
